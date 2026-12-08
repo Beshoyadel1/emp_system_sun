@@ -57,6 +57,7 @@ dependencies:
   timeline_tile_plus:
   number_pagination:
   flutter_secure_storage: ^10.0.0
+  mobile_scanner: ^7.0.0
   image_picker: ^1.2.1
   flutter_image_compress: ^2.4.0
   image: ^4.8.0

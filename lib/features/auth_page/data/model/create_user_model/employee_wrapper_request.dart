@@ -75,6 +75,7 @@ class EmployeePermissionsRequest {
   final bool? spareParts;
   final bool? servicePackage;
   final bool? petrol;
+  final bool? cancelPetrolFill;
 
   const EmployeePermissionsRequest({
     this.employeeId,
@@ -86,6 +87,7 @@ class EmployeePermissionsRequest {
     this.spareParts,
     this.servicePackage,
     this.petrol,
+    this.cancelPetrolFill,
   });
 
   factory EmployeePermissionsRequest.fromJson(
@@ -100,7 +102,9 @@ class EmployeePermissionsRequest {
 
     return EmployeePermissionsRequest(
       employeeId: permission('employeeid'),
-      acceptAllOrders: permission('acceptallorders'),
+      acceptAllOrders: permission('acceptallorders') == null
+          ? null
+          : [true, 1].contains(permission('acceptallorders')),
       acceptAndRefuseAndAssignOrders:
           permission("acceptandrefuseandassignorders"),
       harage: json["harage"],
@@ -108,7 +112,10 @@ class EmployeePermissionsRequest {
       mobileServices: json["mobileservices"],
       spareParts: json["spareparts"],
       servicePackage: json["servicepackage"],
-      petrol: json["petrol"],
+      petrol: permission('petrol') == null
+          ? null
+          : [true, 1].contains(permission('petrol')),
+      cancelPetrolFill: [true, 1].contains(permission('cancelpetrolfill')),
     );
   }
 
@@ -123,6 +130,7 @@ class EmployeePermissionsRequest {
       "spareparts": spareParts,
       "servicepackage": servicePackage,
       "petrol": petrol,
+      "cancelpetrolfill": cancelPetrolFill,
     };
   }
 }

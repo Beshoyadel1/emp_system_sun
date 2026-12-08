@@ -579,6 +579,9 @@ class AppLocalizations {
       //End//
 
       //New Adds ///
+      AppLanguageKeys.fuelFill: 'تعبئة الوقود',
+      AppLanguageKeys.myFuelShift: 'ورديتي',
+      AppLanguageKeys.petrolHistory: 'سجل عملياتي',
       AppLanguageKeys.petroleum: 'البترول',
       AppLanguageKeys.languageKey: 'عربي',
       AppLanguageKeys.dashBoardPageKey: 'الرئيسية',
@@ -2053,6 +2056,9 @@ class AppLocalizations {
 
       //End//
       //New Adds///
+      AppLanguageKeys.fuelFill: 'Fuel filling',
+      AppLanguageKeys.myFuelShift: 'My shift',
+      AppLanguageKeys.petrolHistory: 'My fuel history',
       AppLanguageKeys.petroleum: 'Petroleum',
       AppLanguageKeys.languageKey: 'English',
       AppLanguageKeys.dashBoardPageKey: 'Dashboard',

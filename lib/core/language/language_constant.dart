@@ -547,6 +547,9 @@ class AppLanguageKeys {
 
   //End//
   //New Adds///
+  static const String fuelFill = 'fuelFill';
+  static const String petrolHistory = 'petrolHistory';
+  static const String myFuelShift = 'myFuelShift';
   static const String petroleum = 'petroleum';
   static const String languageKey = 'Language';
   static const String dashBoardPageKey = PagesOfAllApp.dashboardPage;
