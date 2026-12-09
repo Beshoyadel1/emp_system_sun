@@ -4,6 +4,8 @@
 <dict>
 	<key>NSCameraUsageDescription</key>
     <string>Scan customer codes and photograph the pump meter.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Use your current location to place the branch pin on the map.</string>
     <key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

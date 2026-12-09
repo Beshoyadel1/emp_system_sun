@@ -4,7 +4,6 @@ import 'package:emp_system_sun/features/store_page/data/model/get_provider_branc
 import 'package:emp_system_sun/features/store_page/presentation/bloc/branch_cubit/branch_cubit.dart';
 import 'package:emp_system_sun/features/store_page/presentation/bloc/branch_cubit/branch_state.dart';
 import 'package:emp_system_sun/features/store_page/presentation/bloc/location_cubit/location_cubit.dart';
-import 'package:emp_system_sun/features/store_page/presentation/bloc/location_cubit/location_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../core/pages_widgets/general_widgets/snakbar.dart';
@@ -202,25 +201,9 @@ class _AddBranchUIState extends State<AddBranchUI> {
                 hintText: AppLanguageKeys.addressDetailsKey,
                 textFormHeight: 35,
                 borderColor: AppColors.lightGreyColor,
-                onChanged: (value) {
-                  if (value.trim().isNotEmpty) {
-                    context
-                        .read<LocationCubit>()
-                        .searchLocation(value.trim());
-                  }
-                },
               ),
 
-              const TextInAppWidget(
-                text: AppLanguageKeys.confirmBranchLocationKey,
-                textSize: 18,
-              ),
-
-              SizedBox(
-                height: 370,
-                width: 408,
-                child: SquareMapWidget(),
-              ),
+              const SquareMapWidget(),
 
               /// Buttons
               Wrap(
@@ -238,12 +221,12 @@ class _AddBranchUIState extends State<AddBranchUI> {
                         return;
                       }
 
-                      final locationState =
-                          context.read<LocationCubit>().state;
+                      final location =
+                          context.read<LocationCubit>().state.selectedLocation;
 
-                      if (locationState is! LocationLoaded) {
+                      if (location == null) {
                         AppSnackBar.showError(
-                            AppLanguageKeys.enterYourData);
+                            AppLanguageKeys.branchMapSelectLocation);
                         return;
                       }
 
@@ -252,8 +235,8 @@ class _AddBranchUIState extends State<AddBranchUI> {
                         branchName: nameController.text.trim(),
                         branchLatinName: latinController.text.trim(),
                         nationalAddress: nationalAddressController.text.trim(),
-                        latitude: locationState.latLng.latitude,
-                        longitude: locationState.latLng.longitude,
+                        latitude: location.latitude,
+                        longitude: location.longitude,
                         addressText: addressTextController.text.trim(),
                         addressLatinText: addressLatinController.text.trim(),
                         isActive: branch?.isActive ?? true,

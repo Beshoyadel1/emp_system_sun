@@ -1,20 +1,17 @@
 import 'package:latlong2/latlong.dart';
 
-abstract class LocationState {}
+enum LocationRequest { search, device }
 
-class LocationInitial extends LocationState {}
+class LocationState {
+  const LocationState({
+    this.selectedLocation,
+    this.pending,
+    this.errorKey,
+    this.recenter = false,
+  });
 
-class LocationLoading extends LocationState {}
-
-class LocationLoaded extends LocationState {
-  final LatLng latLng;
-  final String placeName;
-
-  LocationLoaded(this.latLng, this.placeName);
-}
-
-class LocationError extends LocationState {
-  final String message;
-
-  LocationError(this.message);
+  final LatLng? selectedLocation;
+  final LocationRequest? pending;
+  final String? errorKey;
+  final bool recenter;
 }

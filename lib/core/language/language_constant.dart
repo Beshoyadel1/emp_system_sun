@@ -609,6 +609,14 @@ class AppLanguageKeys {
   static const String branchAddressKey = 'branchAddressEN';
   static const String addressDetailsKey = 'addressDetailsEN';
   static const String confirmBranchLocationKey = 'confirmBranchLocationEN';
+  static const String branchMapSearch = 'branchMapSearch';
+  static const String branchMapZoomIn = 'branchMapZoomIn';
+  static const String branchMapZoomOut = 'branchMapZoomOut';
+  static const String branchMapCurrentLocation = 'branchMapCurrentLocation';
+  static const String branchMapSearchError = 'branchMapSearchError';
+  static const String branchMapNoResults = 'branchMapNoResults';
+  static const String branchMapDeviceError = 'branchMapDeviceError';
+  static const String branchMapSelectLocation = 'branchMapSelectLocation';
   static const String saveKey = 'saveEN';
   static const String selectCarModelKey = 'selectCarModelEN';
   static const String searchCarModelKey = 'searchCarModelEN';

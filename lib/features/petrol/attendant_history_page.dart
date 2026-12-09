@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../core/theming/colors.dart';
 import 'core/petrol_api.dart';
 
 class AttendantHistoryPage extends StatefulWidget {
@@ -25,6 +27,15 @@ class _AttendantHistoryPageState extends State<AttendantHistoryPage> {
             ChoiceChip(
                 label: Text(tab ? 'الورديات' : 'التعبئات'),
                 selected: shifts == tab,
+                selectedColor: AppColors.orangeColor,
+                backgroundColor: AppColors.whiteColor,
+                side: BorderSide(
+                  color: shifts == tab
+                      ? AppColors.orangeColor
+                      : AppColors.cardStroke,
+                ),
+                labelStyle: const TextStyle(color: AppColors.darkColor),
+                checkmarkColor: AppColors.darkColor,
                 onSelected: (_) {
                   if (shifts == tab) return;
                   shifts = tab;

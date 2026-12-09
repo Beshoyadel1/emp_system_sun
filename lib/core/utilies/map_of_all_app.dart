@@ -44,6 +44,8 @@ class ValuesOfAllApp {
 class PagesOfAllApp {
   static const int fuelFillPageNumber = 535;
   static const int fuelShiftPageNumber = 536;
+  static const int fuelHistoryPageNumber = 537;
+  static const int fuelMenuPageNumber = -2;
   static const String dashboardPage = 'Dashboard_Page';
   static const int dashboardPageNumber = 1;
 
@@ -364,39 +366,6 @@ Future<void> getPages(BuildContext context) async {
     // PETROL
     // ==========================================================
 
-    if ((permissions.petrol == true ||
-            (permissions.acceptAllOrders == true &&
-                employee.serviceIds.any((id) =>
-                    id == CategoryConstants.petrolService ||
-                    id == MainCategoryConstants.petrolMainID))) &&
-        (employee.employeeDetails?.branchid ?? 0) > 0 &&
-        attendantId != null &&
-        attendantId > 0) ...[
-      PageNodeModel(
-          name: AppLanguageKeys.fuelFill,
-          image: AppImageKeys.petrol,
-          number: PagesOfAllApp.fuelFillPageNumber,
-          page: AttendantFillPage(
-              key: ValueKey('fill-$attendantId'), employeeId: attendantId)),
-      PageNodeModel(
-          name: AppLanguageKeys.myFuelShift,
-          image: AppImageKeys.petrol,
-          number: PagesOfAllApp.fuelShiftPageNumber,
-          page: AttendantShiftPage(
-              key: ValueKey('shift-$attendantId'),
-              employeeId: attendantId,
-              canCancel: permissions.cancelPetrolFill == true ||
-                  permissions.acceptAllOrders == true)),
-      PageNodeModel(
-          name: AppLanguageKeys.petrolHistory,
-          image: AppImageKeys.petrol,
-          number: 537,
-          page: AttendantHistoryPage(
-              key: ValueKey('history-$attendantId'),
-              employeeId: attendantId,
-              canCancel: permissions.cancelPetrolFill == true ||
-                  permissions.acceptAllOrders == true)),
-    ],
     if (hasPermission(permissions.petrol))
       const PageNodeModel(
         name: AppLanguageKeys.petroleum,
@@ -432,6 +401,50 @@ Future<void> getPages(BuildContext context) async {
       number: PagesOfAllApp.securityPageNumber,
       page: FacilityAccount(),
     ),
+
+    if ((permissions.petrol == true ||
+            (permissions.acceptAllOrders == true &&
+                employee.serviceIds.any((id) =>
+                    id == CategoryConstants.petrolService ||
+                    id == MainCategoryConstants.petrolMainID))) &&
+        (employee.employeeDetails?.branchid ?? 0) > 0 &&
+        attendantId != null &&
+        attendantId > 0)
+      PageNodeModel(
+        name: AppLanguageKeys.fuel,
+        image: AppImageKeys.petrol,
+        number: PagesOfAllApp.fuelMenuPageNumber,
+        children: [
+          PageNodeModel(
+            name: AppLanguageKeys.fuelFill,
+            number: PagesOfAllApp.fuelFillPageNumber,
+            page: AttendantFillPage(
+              key: ValueKey('fill-$attendantId'),
+              employeeId: attendantId,
+            ),
+          ),
+          PageNodeModel(
+            name: AppLanguageKeys.myFuelShift,
+            number: PagesOfAllApp.fuelShiftPageNumber,
+            page: AttendantShiftPage(
+              key: ValueKey('shift-$attendantId'),
+              employeeId: attendantId,
+              canCancel: permissions.cancelPetrolFill == true ||
+                  permissions.acceptAllOrders == true,
+            ),
+          ),
+          PageNodeModel(
+            name: AppLanguageKeys.petrolHistory,
+            number: PagesOfAllApp.fuelHistoryPageNumber,
+            page: AttendantHistoryPage(
+              key: ValueKey('history-$attendantId'),
+              employeeId: attendantId,
+              canCancel: permissions.cancelPetrolFill == true ||
+                  permissions.acceptAllOrders == true,
+            ),
+          ),
+        ],
+      ),
 
     // ==========================================================
     // EMPLOYEE SERVICES
