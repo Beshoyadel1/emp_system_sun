@@ -49,13 +49,9 @@ class CommunicationAndPoliciesPagesScreen extends StatelessWidget {
             crossAxisAlignment:
                 isArabic ? CrossAxisAlignment.end : CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.start,
-                  textDirection: textDirection,
-                  spacing: 0,
-                  runSpacing: 0,
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
                   children: [
                     for (var index = 0; index < cubit.pages.length; index++)
                       InkWell(

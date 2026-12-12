@@ -34,14 +34,17 @@ class ChatWorkTeamPanel extends StatelessWidget {
                 padding: const EdgeInsets.all(16.0),
                 child: Row(
                   children: [
-                    Text(
+                    Expanded(
+                        child: Text(
                       isAr ? 'فريق العمل والدعم' : 'Work Team & Support',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                         color: AppColors.appBlackColor,
                       ),
-                    ),
+                    )),
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -60,7 +63,6 @@ class ChatWorkTeamPanel extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const Spacer(),
                     IconButton(
                       icon: const Icon(Icons.refresh,
                           color: AppColors.appGrey, size: 20),

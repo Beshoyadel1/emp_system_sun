@@ -8,7 +8,7 @@ class ChatEmptyView extends StatelessWidget {
   Widget build(BuildContext context) {
     final isAr = Localizations.localeOf(context).languageCode == 'ar';
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -33,6 +33,7 @@ class ChatEmptyView extends StatelessWidget {
               isAr
                   ? 'اختر محادثة لبدء المراسلة'
                   : 'Select a conversation to start chatting',
+              textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../core/language/language.dart';
 import '../../../../../core/setup_git_it.dart';
 import 'column_of_pages_widget.dart';
 import '../../../../../core/utilies/map_of_all_app.dart';
@@ -42,22 +43,31 @@ class _ExpansionTileWidgetState extends State<ExpansionTileWidget> {
             crossAxisAlignment: CrossAxisAlignment.center,
             spacing: 5,
             children: [
-              Image.asset(
-                widget.pages.image ?? "",
-                color: widget.pages.number == _appCubit.selectedPageIndex
-                    ? AppColors.secondaryColor
-                    : AppColors.whiteColor,
-                height: 18,
-                width: 18,
-              ),
-              Expanded(
-                child: TextInAppWidget(
-                  text: widget.pages.name,
-                  textSize: 14,
-                  textColor: widget.pages.number == _appCubit.selectedPageIndex
+              if (widget.pages.image case final image? when image.isNotEmpty)
+                Image.asset(
+                  image,
+                  color: widget.pages.number == _appCubit.selectedPageIndex
                       ? AppColors.secondaryColor
                       : AppColors.whiteColor,
-                  fontWeightIndex: FontSelectionData.regularFontFamily,
+                  height: 18,
+                  width: 18,
+                ),
+              Expanded(
+                child: Tooltip(
+                  message:
+                      AppLocalizations.of(context).translate(widget.pages.name),
+                  excludeFromSemantics: true,
+                  child: TextInAppWidget(
+                    text: widget.pages.name,
+                    textSize: 14,
+                    maxLines: 2,
+                    isEllipsisTextOverflow: true,
+                    textColor:
+                        widget.pages.number == _appCubit.selectedPageIndex
+                            ? AppColors.secondaryColor
+                            : AppColors.whiteColor,
+                    fontWeightIndex: FontSelectionData.regularFontFamily,
+                  ),
                 ),
               ),
             ],
@@ -65,11 +75,11 @@ class _ExpansionTileWidgetState extends State<ExpansionTileWidget> {
           children: widget.pages.children
               .map(
                 (e) => ColumnOfPagesWidget(
-              pageNode: e,
-              appCubit: _appCubit,
-              isMobile: isMobile,
-            ),
-          )
+                  pageNode: e,
+                  appCubit: _appCubit,
+                  isMobile: isMobile,
+                ),
+              )
               .toList(),
         ),
       ),

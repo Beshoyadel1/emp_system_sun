@@ -5,6 +5,7 @@ import 'package:emp_system_sun/core/services/auth_session.dart';
 import 'package:emp_system_sun/core/api/dio_function/api_constants.dart';
 import 'package:emp_system_sun/core/setup_git_it.dart';
 import 'package:emp_system_sun/core/theming/auth_local_storage.dart';
+import 'package:emp_system_sun/features/auth_page/data/model/create_user_model/employee_wrapper_request.dart';
 import 'package:emp_system_sun/features/cars_haraj_page/presentation/ui/car_haraj_orders_page/car_haraj_orders_page.dart';
 import 'package:emp_system_sun/features/communication_and_policies_pages/presentation/pages/first_screen_communication_and_policies_pages/first_screen_communication_and_policies_pages.dart';
 import 'package:emp_system_sun/features/logout_dashboard/presentation/first_screen_logout_dashboard/logout_dashboard.dart';
@@ -238,55 +239,28 @@ Future<void> getPages(BuildContext context) async {
     return;
   }
 
-  final permissions = employee.permissions;
-
-  // ============================================================
-  // CHECK PERMISSIONS
-  // ============================================================
-
-  final allPermissionsAreNull = permissions == null ||
-      (permissions.acceptAllOrders == null &&
-          permissions.acceptAndRefuseAndAssignOrders == null &&
-          permissions.harage == null &&
-          permissions.maintenanceAndInternalServices == null &&
-          permissions.mobileServices == null &&
-          permissions.spareParts == null &&
-          permissions.servicePackage == null &&
-          permissions.petrol == null);
-
-  // ============================================================
-  // NO PERMISSION CONFIGURATION
-  // ============================================================
-
-  if (allPermissionsAreNull) {
-    final pages = await _getAllEmployeePages(context);
-    if (context.mounted && AuthSession.isCurrent(version)) appPages = pages;
-    return;
-  }
-
-  bool hasPermission(bool? permission) {
-    return permission == true;
-  }
-
-  // ============================================================
-  // GET CURRENT SERVICES FROM CUBIT
-  // ============================================================
-
+  final permissions =
+      employee.permissions ?? const EmployeePermissionsRequest();
   final employeeServicesCubit = getIt<EmployeeServicesCubit>();
+  final workingServices = employeeServicesCubit.providerWorkingServices;
 
-  final services = employeeServicesCubit.services;
+  bool canViewCategory(int serviceId, bool? permission) =>
+      permission == true &&
+      workingServices?.supportsService(serviceId) != false;
 
-  // ============================================================
-  // FILTER SERVICES
-  // ============================================================
-
-  final employeeServices = services.where((service) {
+  final employeeServices = employeeServicesCubit.services.where((service) {
     final serviceId = service.id;
-
-    final exists = serviceId != null && employee.serviceIds.contains(serviceId);
-
-    return exists;
+    return serviceId != null &&
+        serviceId > 0 &&
+        employee.serviceIds.contains(serviceId) &&
+        workingServices?.supportsService(serviceId,
+                parentId: service.parentId) ==
+            true;
   }).toList();
+  final providerOffersPetrol =
+      workingServices?.supportsService(MainCategoryConstants.petrolMainID);
+  final canViewPetrol =
+      permissions.petrol == true && providerOffersPetrol != false;
 
   // ============================================================
   // BUILD PAGES
@@ -294,6 +268,17 @@ Future<void> getPages(BuildContext context) async {
 
   final attendantId = employee.employeeDetails?.id;
   appPages = [
+    // ==========================================================
+    // PERSONAL DATA
+    // ==========================================================
+
+    const PageNodeModel(
+      name: AppLanguageKeys.myAccount,
+      image: AppImageKeys.users,
+      number: PagesOfAllApp.securityPageNumber,
+      page: FacilityAccount(),
+    ),
+
     if (permissions.acceptAllOrders == true ||
         permissions.acceptAndRefuseAndAssignOrders == true)
       PageNodeModel(
@@ -305,7 +290,8 @@ Future<void> getPages(BuildContext context) async {
         page: const OrderServicesTypePage(),
       ),
 
-    if (hasPermission(
+    if (canViewCategory(
+      MainCategoryConstants.maintenanceAndInternalServicesID,
       permissions.maintenanceAndInternalServices,
     ))
       const PageNodeModel(
@@ -323,7 +309,10 @@ Future<void> getPages(BuildContext context) async {
     // SPARE PARTS
     // ==========================================================
 
-    if (hasPermission(permissions.spareParts))
+    if (canViewCategory(
+      MainCategoryConstants.carSparePartsID,
+      permissions.spareParts,
+    ))
       const PageNodeModel(
         name: AppLanguageKeys.spareParts,
         image: AppImageKeys.spare,
@@ -334,7 +323,10 @@ Future<void> getPages(BuildContext context) async {
         ),
       ),
 
-    if (hasPermission(permissions.servicePackage))
+    if (canViewCategory(
+      MainCategoryConstants.servicePackagesID,
+      permissions.servicePackage,
+    ))
       const PageNodeModel(
         name: AppLanguageKeys.servicePackage,
         image: AppImageKeys.servicePackage,
@@ -350,7 +342,10 @@ Future<void> getPages(BuildContext context) async {
     // MOBILE SERVICES
     // ==========================================================
 
-    if (hasPermission(permissions.mobileServices))
+    if (canViewCategory(
+      MainCategoryConstants.mobileServicesAndTransportationID,
+      permissions.mobileServices,
+    ))
       const PageNodeModel(
         name: AppLanguageKeys.mobileServices,
         image: AppImageKeys.mobile_maintenance,
@@ -366,7 +361,7 @@ Future<void> getPages(BuildContext context) async {
     // PETROL
     // ==========================================================
 
-    if (hasPermission(permissions.petrol))
+    if (canViewPetrol)
       const PageNodeModel(
         name: AppLanguageKeys.petroleum,
         image: AppImageKeys.petrol,
@@ -381,7 +376,7 @@ Future<void> getPages(BuildContext context) async {
     // HARAJ
     // ==========================================================
 
-    if (hasPermission(permissions.harage))
+    if (permissions.harage == true && workingServices?.harage != false)
       const PageNodeModel(
         name: AppLanguageKeys.harage,
         image: AppImageKeys.car,
@@ -391,19 +386,9 @@ Future<void> getPages(BuildContext context) async {
         ),
       ),
 
-    // ==========================================================
-    // PERSONAL DATA
-    // ==========================================================
-
-    const PageNodeModel(
-      name: AppLanguageKeys.myAccount,
-      image: AppImageKeys.users,
-      number: PagesOfAllApp.securityPageNumber,
-      page: FacilityAccount(),
-    ),
-
-    if ((permissions.petrol == true ||
+    if ((canViewPetrol ||
             (permissions.acceptAllOrders == true &&
+                providerOffersPetrol == true &&
                 employee.serviceIds.any((id) =>
                     id == CategoryConstants.petrolService ||
                     id == MainCategoryConstants.petrolMainID))) &&
@@ -452,7 +437,7 @@ Future<void> getPages(BuildContext context) async {
 
     if (employeeServices.isNotEmpty)
       PageNodeModel(
-        name: AppLanguageKeys.services,
+        name: AppLanguageKeys.myServices,
         image: AppImageKeys.userPermissions,
         number: PagesOfAllApp.permissionsPageNumber,
         children: employeeServices.map(

@@ -116,9 +116,11 @@ class _MobileChatLayout extends StatelessWidget {
   void _navigateToMobileChat(BuildContext context) {
     final cubit = context.read<EmployeeChatCubit>();
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => BlocProvider.value(
-        value: cubit, child: const MobileChatPage(),
-      )),
+      MaterialPageRoute(
+          builder: (_) => BlocProvider.value(
+                value: cubit,
+                child: const MobileChatPage(),
+              )),
     );
   }
 
@@ -226,14 +228,18 @@ class _TabButton extends StatelessWidget {
                     isSelected ? AppColors.whiteColor : AppColors.textSecondary,
               ),
               const SizedBox(width: 6),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: isSelected
-                      ? AppColors.whiteColor
-                      : AppColors.textSecondary,
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    color: isSelected
+                        ? AppColors.whiteColor
+                        : AppColors.textSecondary,
+                  ),
                 ),
               ),
             ],

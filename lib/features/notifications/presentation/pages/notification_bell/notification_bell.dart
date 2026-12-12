@@ -18,13 +18,14 @@ class NotificationBell extends StatefulWidget {
   State<NotificationBell> createState() => _NotificationBellState();
 }
 
-class _NotificationBellState extends State<NotificationBell> {
-  final LayerLink _layerLink = LayerLink();
+class _NotificationBellState extends State<NotificationBell>
+    with WidgetsBindingObserver {
   OverlayEntry? _overlayEntry;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<NotificationCubit>().ensureLoaded();
@@ -34,13 +35,19 @@ class _NotificationBellState extends State<NotificationBell> {
 
   @override
   void dispose() {
-    _closeOverlay();
+    WidgetsBinding.instance.removeObserver(this);
+    _overlayEntry?.remove();
+    _overlayEntry?.dispose();
     super.dispose();
   }
+
+  @override
+  void didChangeMetrics() => _closeOverlay();
 
   void _closeOverlay() {
     if (_overlayEntry != null) {
       _overlayEntry!.remove();
+      _overlayEntry!.dispose();
       _overlayEntry = null;
       if (mounted) {
         context.read<NotificationCubit>().makeNotificationViewed();
@@ -59,23 +66,20 @@ class _NotificationBellState extends State<NotificationBell> {
   }
 
   OverlayEntry _createOverlayEntry() {
-    final RenderBox? renderBox = context.findRenderObject() as RenderBox?;
-    final Offset globalPos = renderBox != null && renderBox.hasSize
-        ? renderBox.localToGlobal(Offset.zero)
-        : Offset.zero;
-    final Size bellSize = renderBox != null && renderBox.hasSize
-        ? renderBox.size
-        : const Size(46, 46);
-
+    final renderBox = context.findRenderObject()! as RenderBox;
+    final globalPos = renderBox.localToGlobal(Offset.zero);
     final mediaQuery = MediaQuery.of(context);
-    final double screenWidth = mediaQuery.size.width;
-    final bool isRtl = Localizations.localeOf(context).languageCode == 'ar';
-
-    final bool isOnLeftHalf = renderBox != null && renderBox.hasSize
-        ? (globalPos.dx + bellSize.width / 2) < (screenWidth / 2)
-        : isRtl;
-
-    final double dropdownWidth = (screenWidth - 32).clamp(280.0, 360.0);
+    final screen = mediaQuery.size;
+    final insets = mediaQuery.padding;
+    final minLeft = insets.left + 8;
+    final right = screen.width - insets.right - 8;
+    final dropdownWidth = (right - minLeft).clamp(0.0, 360.0);
+    final top = globalPos.dy + renderBox.size.height + 8;
+    final bellCenter = globalPos.dx + renderBox.size.width / 2;
+    final left = (bellCenter - dropdownWidth / 2).clamp(
+        minLeft, (right - dropdownWidth).clamp(minLeft, double.infinity));
+    final maxHeight =
+        (screen.height - insets.bottom - top - 8).clamp(0.0, 440.0);
 
     return OverlayEntry(
       builder: (overlayContext) => Stack(
@@ -86,31 +90,26 @@ class _NotificationBellState extends State<NotificationBell> {
               onTap: _closeOverlay,
             ),
           ),
-          CompositedTransformFollower(
-            link: _layerLink,
-            showWhenUnlinked: false,
-            targetAnchor:
-                isOnLeftHalf ? Alignment.bottomLeft : Alignment.bottomRight,
-            followerAnchor:
-                isOnLeftHalf ? Alignment.topLeft : Alignment.topRight,
-            offset: Offset(isOnLeftHalf ? -6 : 6, 8),
-            child: Align(
-              alignment: isOnLeftHalf ? Alignment.topLeft : Alignment.topRight,
-              child: SizedBox(
-                width: dropdownWidth,
-                child: Material(
-                  elevation: 10,
-                  borderRadius: BorderRadius.circular(16),
-                  color: AppColors.whiteColor,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.whiteColor,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: AppColors.greyColor.withValues(alpha: 0.2),
-                        width: 1,
-                      ),
+          Positioned(
+            left: left,
+            top: top,
+            width: dropdownWidth,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: Material(
+                elevation: 10,
+                borderRadius: BorderRadius.circular(16),
+                color: AppColors.whiteColor,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.whiteColor,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppColors.greyColor.withValues(alpha: 0.2),
+                      width: 1,
                     ),
+                  ),
+                  child: SingleChildScrollView(
                     child: _NotificationDropdownContent(
                       onClose: _closeOverlay,
                       notificationCubit: context.read<NotificationCubit>(),
@@ -127,59 +126,57 @@ class _NotificationBellState extends State<NotificationBell> {
 
   @override
   Widget build(BuildContext context) {
-    return CompositedTransformTarget(
-      link: _layerLink,
-      child: InkWell(
-        onTap: _toggleOverlay,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              const Icon(
-                Icons.notifications_outlined,
-                size: 28,
-                color: AppColors.darkColor,
-              ),
-              PositionedDirectional(
-                top: -2,
-                end: -2,
-                child: BlocBuilder<NotificationCubit, NotificationState>(
-                  builder: (context, state) {
-                    final cubit = context.read<NotificationCubit>();
-                    final int unreadCount = cubit.unreadCount;
+    return InkWell(
+      onTap: _toggleOverlay,
+      borderRadius: BorderRadius.circular(20),
+      child: SizedBox(
+        height: 44,
+        child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            const Icon(
+              Icons.notifications_outlined,
+              size: 28,
+              color: AppColors.darkColor,
+            ),
+            PositionedDirectional(
+              top: 2,
+              end: 2,
+              child: BlocBuilder<NotificationCubit, NotificationState>(
+                builder: (context, state) {
+                  final cubit = context.read<NotificationCubit>();
+                  final int unreadCount = cubit.unreadCount;
 
-                    if (unreadCount == 0) return const SizedBox.shrink();
+                  if (unreadCount == 0) return const SizedBox.shrink();
 
-                    return Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: AppColors.errorRedColor,
-                        shape: BoxShape.circle,
-                      ),
-                      constraints: const BoxConstraints(
-                        minWidth: 18,
-                        minHeight: 18,
-                      ),
-                      child: Center(
-                        child: Text(
-                          unreadCount > 9 ? '9+' : '$unreadCount',
-                          style: const TextStyle(
-                            color: AppColors.whiteColor,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            height: 1.0,
-                          ),
-                          textAlign: TextAlign.center,
+                  return Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: const BoxDecoration(
+                      color: AppColors.errorRedColor,
+                      shape: BoxShape.circle,
+                    ),
+                    constraints: const BoxConstraints(
+                      minWidth: 18,
+                      minHeight: 18,
+                    ),
+                    child: Center(
+                      child: Text(
+                        unreadCount > 9 ? '9+' : '$unreadCount',
+                        style: const TextStyle(
+                          color: AppColors.whiteColor,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          height: 1.0,
                         ),
+                        textAlign: TextAlign.center,
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  );
+                },
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -227,112 +224,104 @@ class _NotificationDropdownContent extends StatelessWidget {
           ),
         ),
         const Divider(height: 1, thickness: 1),
-        Flexible(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 320),
-            child: BlocBuilder<NotificationCubit, NotificationState>(
-              bloc: notificationCubit,
-              builder: (context, state) {
-                if (state is NotificationLoading &&
-                    notificationCubit.notifications.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24.0),
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.mainColor,
-                        strokeWidth: 2.5,
+        BlocBuilder<NotificationCubit, NotificationState>(
+          bloc: notificationCubit,
+          builder: (context, state) {
+            if (state is NotificationLoading &&
+                notificationCubit.notifications.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24.0),
+                child: Center(
+                  child: CircularProgressIndicator(
+                    color: AppColors.mainColor,
+                    strokeWidth: 2.5,
+                  ),
+                ),
+              );
+            }
+
+            if (state is NotificationError &&
+                notificationCubit.notifications.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 16.0, vertical: 20.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.error_outline,
+                        size: 32, color: AppColors.errorRedColor),
+                    const SizedBox(height: 8),
+                    TextInAppWidget(
+                      text: isAr
+                          ? 'حدث خطأ أثناء تحميل الإشعارات'
+                          : 'Failed to load notifications',
+                      textSize: 13,
+                      textColor: AppColors.errorRedColor,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () => notificationCubit.getUserNotification(),
+                      child: TextInAppWidget(
+                        text: isAr ? 'إعادة المحاولة' : 'Retry',
+                        textSize: 12,
+                        textColor: AppColors.mainColor,
                       ),
                     ),
-                  );
-                }
+                  ],
+                ),
+              );
+            }
 
-                if (state is NotificationError &&
-                    notificationCubit.notifications.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16.0, vertical: 20.0),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.error_outline,
-                            size: 32, color: AppColors.errorRedColor),
-                        const SizedBox(height: 8),
-                        TextInAppWidget(
-                          text: isAr
-                              ? 'حدث خطأ أثناء تحميل الإشعارات'
-                              : 'Failed to load notifications',
-                          textSize: 13,
-                          textColor: AppColors.errorRedColor,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: () =>
-                              notificationCubit.getUserNotification(),
-                          child: TextInAppWidget(
-                            text: isAr ? 'إعادة المحاولة' : 'Retry',
-                            textSize: 12,
-                            textColor: AppColors.mainColor,
-                          ),
-                        ),
-                      ],
+            final displayList =
+                notificationCubit.notifications.take(5).toList();
+
+            if (displayList.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.notifications_none,
+                        size: 40, color: AppColors.greyColor),
+                    const SizedBox(height: 8),
+                    TextInAppWidget(
+                      text:
+                          isAr ? 'لا توجد إشعارات حالياً' : 'No notifications',
+                      textSize: 13,
+                      textColor: AppColors.greyColor,
                     ),
-                  );
-                }
+                  ],
+                ),
+              );
+            }
 
-                final displayList =
-                    notificationCubit.notifications.take(5).toList();
-
-                if (displayList.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.all(24.0),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.notifications_none,
-                            size: 40, color: AppColors.greyColor),
-                        const SizedBox(height: 8),
-                        TextInAppWidget(
-                          text: isAr
-                              ? 'لا توجد إشعارات حالياً'
-                              : 'No notifications',
-                          textSize: 13,
-                          textColor: AppColors.greyColor,
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                return ListView.separated(
-                  shrinkWrap: true,
-                  physics: const ClampingScrollPhysics(),
-                  itemCount: displayList.length,
-                  separatorBuilder: (context, index) =>
-                      const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final item = displayList[index];
-                    return _DropdownItem(
-                      item: item,
-                      onTap: () {
-                        onClose();
-                        if (item.payload != null) {
-                          NotificationModule.instance.navigationService
-                              .openPayload(item.payload!);
-                        } else if (item.isChatRelated) {
-                          NotificationModule.instance.navigationService
-                              .openChat();
-                        } else {
-                          NotificationModule.instance.navigationService
-                              .openDashboardOrders();
-                        }
-                      },
-                    );
+            return ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              primary: false,
+              itemCount: displayList.length,
+              separatorBuilder: (context, index) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final item = displayList[index];
+                return _DropdownItem(
+                  item: item,
+                  onTap: () {
+                    onClose();
+                    if (item.payload != null) {
+                      NotificationModule.instance.navigationService
+                          .openPayload(item.payload!);
+                    } else if (item.isChatRelated) {
+                      NotificationModule.instance.navigationService.openChat();
+                    } else {
+                      NotificationModule.instance.navigationService
+                          .openDashboardOrders();
+                    }
                   },
                 );
               },
-            ),
-          ),
+            );
+          },
         ),
         const Divider(height: 1, thickness: 1),
         InkWell(

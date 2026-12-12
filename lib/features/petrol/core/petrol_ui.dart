@@ -167,13 +167,17 @@ class PillButton extends StatelessWidget {
               Icon(icon, size: 18),
               const SizedBox(width: 6)
             ],
-            Text(text, style: const TextStyle(fontSize: 14)),
+            Flexible(
+              child: Text(text,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 14)),
+            ),
           ]);
     final shape =
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(20));
-    final pad = const EdgeInsets.symmetric(horizontal: 22);
-    return SizedBox(
-      height: height,
+    const pad = EdgeInsets.symmetric(horizontal: 16, vertical: 6);
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: height),
       child: outline
           ? OutlinedButton(
               onPressed: loading ? null : onPressed,
@@ -218,8 +222,7 @@ class SanField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   @override
   Widget build(BuildContext context) => SizedBox(
-        // fixed design width on desktop, shrinks on phones (attendant uses the portal at the pump)
-        width: width.clamp(120.0, MediaQuery.sizeOf(context).width - 48),
+        width: width,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label,
               style: const TextStyle(fontSize: 14, color: SanColors.black500)),

@@ -152,7 +152,7 @@ class _StorePageState extends State<StorePage> {
         context,
         state,
       ) {
-        if (state is EmployeeServicesSuccess) {
+        if (state is EmployeeServicesSuccess || state is EmployeeServicesError) {
           _refreshPages();
         }
       },
@@ -189,9 +189,9 @@ class _StorePageState extends State<StorePage> {
           // ====================================================
 
           drawer: isMobile
-              ? const Drawer(
-                  width: 256,
-                  child: PagesSelectionBar(),
+              ? Drawer(
+                  width: (width * 0.9).clamp(0.0, PagesSelectionBar.width),
+                  child: const PagesSelectionBar(),
                 )
               : null,
 

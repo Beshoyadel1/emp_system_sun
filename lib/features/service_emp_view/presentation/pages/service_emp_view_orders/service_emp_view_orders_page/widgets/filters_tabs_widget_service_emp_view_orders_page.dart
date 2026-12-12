@@ -11,21 +11,19 @@ import 'package:emp_system_sun/features/cars_haraj_page/data/model/internal_orde
 
 class FiltersTabsWidgetServiceEmpViewOrdersPage extends StatefulWidget {
   final int serviceId;
-  const FiltersTabsWidgetServiceEmpViewOrdersPage({
-    super.key,
-    required this.filterOptions,
-    required this.serviceId
-  });
+  const FiltersTabsWidgetServiceEmpViewOrdersPage(
+      {super.key, required this.filterOptions, required this.serviceId});
 
   final List<filterOrdersModel> filterOptions;
 
   @override
-  State<FiltersTabsWidgetServiceEmpViewOrdersPage> createState() => _FiltersTabsWidgetServiceEmpViewOrdersPageState();
+  State<FiltersTabsWidgetServiceEmpViewOrdersPage> createState() =>
+      _FiltersTabsWidgetServiceEmpViewOrdersPageState();
 }
 
-class _FiltersTabsWidgetServiceEmpViewOrdersPageState extends State<FiltersTabsWidgetServiceEmpViewOrdersPage>
+class _FiltersTabsWidgetServiceEmpViewOrdersPageState
+    extends State<FiltersTabsWidgetServiceEmpViewOrdersPage>
     with SingleTickerProviderStateMixin {
-
   late TabController _tabController;
 
   @override
@@ -42,10 +40,10 @@ class _FiltersTabsWidgetServiceEmpViewOrdersPageState extends State<FiltersTabsW
         context.read<TabsCubit>().changeTab(tabIndex);
 
         context.read<GetProviderInternalOrderCubit>().loadInternalOrders(
-          serviceId: widget.serviceId,
-          orderType: mapOrderType(tabIndex),
-          pageNumber: 1,
-        );
+              serviceId: widget.serviceId,
+              orderType: mapOrderType(tabIndex),
+              pageNumber: 1,
+            );
       }
     });
   }
@@ -65,14 +63,14 @@ class _FiltersTabsWidgetServiceEmpViewOrdersPageState extends State<FiltersTabsW
               dividerColor: Colors.transparent,
               overlayColor: WidgetStateColor.transparent,
               tabs: List.generate(widget.filterOptions.length, (index) {
-
                 final isSelected = selectedIndex == index;
 
                 return Tab(
+                  height: MediaQuery.textScalerOf(context).scale(16) * 1.5 + 16,
                   child: Container(
-                    width: 150,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 8),
+                    constraints: const BoxConstraints(minWidth: 120),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
                       color: isSelected
                           ? AppColors.orangeColor
@@ -83,6 +81,7 @@ class _FiltersTabsWidgetServiceEmpViewOrdersPageState extends State<FiltersTabsW
                       child: TextInAppWidget(
                         text: widget.filterOptions[index].text,
                         textSize: 16,
+                        maxLines: 1,
                         textColor: AppColors.whiteColor,
                       ),
                     ),
@@ -90,16 +89,15 @@ class _FiltersTabsWidgetServiceEmpViewOrdersPageState extends State<FiltersTabsW
                 );
               }),
             ),
-
-            const SizedBox(height: 20),
+            const SizedBox(height: 8),
             Expanded(
               child: TabBarView(
                 controller: _tabController,
                 children: List.generate(
                   widget.filterOptions.length,
-                      (index) => FilterDesignServiceEmpViewOrdersPage(
-                        serviceId:widget.serviceId,
-                      ),
+                  (index) => FilterDesignServiceEmpViewOrdersPage(
+                    serviceId: widget.serviceId,
+                  ),
                 ),
               ),
             ),

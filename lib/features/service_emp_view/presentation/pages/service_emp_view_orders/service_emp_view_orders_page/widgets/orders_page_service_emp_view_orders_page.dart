@@ -15,63 +15,65 @@ import '../../../../../../../features/spare_parts/presentation/pages/spare_parts
 
 class OrdersPageServiceEmpViewOrdersPage extends StatelessWidget {
   final int serviceId;
-  const OrdersPageServiceEmpViewOrdersPage({super.key, required this.cubit,required this.serviceId});
+  const OrdersPageServiceEmpViewOrdersPage(
+      {super.key, required this.cubit, required this.serviceId});
 
   final NewOrdersCubit cubit;
 
   @override
   Widget build(BuildContext context) {
-    return CustomContainer(
-      isSelected: false,
-      onTap: () {},
-      typeWidget: Center(
-        child: Column(
-          spacing: 20,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              runAlignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.start,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextInAppWidget(
-                      text: AppLanguageKeys.allOrdersKey,
-                      textSize: 20,
-                      textColor: AppColors.darkColor,
-                    ),
-                    TextInAppWidget(
+    return LayoutBuilder(builder: (context, constraints) {
+      final short = constraints.maxHeight < 280;
+      return CustomContainer(
+        isSelected: false,
+        onTap: () {},
+        typeWidget: Center(
+          child: Column(
+            spacing: short ? 6 : 20,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const TextInAppWidget(
+                    text: AppLanguageKeys.allOrdersKey,
+                    textSize: 20,
+                    textColor: AppColors.darkColor,
+                    maxLines: 1,
+                    isEllipsisTextOverflow: true,
+                  ),
+                  if (!short)
+                    const TextInAppWidget(
                       text: AppLanguageKeys.ordersListFromServicesKey,
                       textSize: 16,
                       textColor: AppColors.darkGreyColor,
+                      maxLines: 2,
+                      isEllipsisTextOverflow: true,
                     ),
-                  ],
-                ),
-              ],
-            ),
-            Expanded(
-                child:MultiBlocProvider(
-                  providers: [
-                    BlocProvider(create: (_) => TabsCubit()),
-                    BlocProvider(
-                      create: (_) => GetProviderInternalOrderCubit()
-                        ..loadInternalOrders(
-                          serviceId: serviceId,
-                          //orderType: mapOrderType(0),
-                        ),
-                    ),
-                  ],
-              child: FiltersTabsWidgetServiceEmpViewOrdersPage(
-                filterOptions: filterOrders,
-                serviceId: serviceId,
+                ],
               ),
-            )),
-            // Center(child: NumberIndicator())
-          ],
+              Expanded(
+                  child: MultiBlocProvider(
+                providers: [
+                  BlocProvider(create: (_) => TabsCubit()),
+                  BlocProvider(
+                    create: (_) => GetProviderInternalOrderCubit()
+                      ..loadInternalOrders(
+                        serviceId: serviceId,
+                        //orderType: mapOrderType(0),
+                      ),
+                  ),
+                ],
+                child: FiltersTabsWidgetServiceEmpViewOrdersPage(
+                  filterOptions: filterOrders,
+                  serviceId: serviceId,
+                ),
+              )),
+              // Center(child: NumberIndicator())
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 }

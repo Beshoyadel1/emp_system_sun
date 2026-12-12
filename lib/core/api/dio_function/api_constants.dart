@@ -14,6 +14,7 @@ class ApiConfig {
   static const String product = "Product";
   static const String rate = "Rate";
   static const String employeeService = "EmployeeService";
+  static const String providerWorkingServices = "ProviderWorkingServices";
   static const String coupon = "Coupon";
   static const String payment = "Payment";
   static const String wallet = "Wallet";
@@ -110,6 +111,8 @@ class ApiLink {
       "${ApiConfig.baseUrlApi}/${ApiConfig.employeeService}/GetProviderEmployeesByServices";
   static const String getEmployeeServices =
       "${ApiConfig.baseUrlApi}/${ApiConfig.employeeService}/GetEmployeeServices";
+  static const String getProviderWorkingServices =
+      "${ApiConfig.baseUrlApi}/${ApiConfig.providerWorkingServices}/GetByProviderId";
   static const String getBranchEmployees =
       "${ApiConfig.baseUrlApi}/${ApiConfig.branch}/getBranchEmployees";
   //Banner

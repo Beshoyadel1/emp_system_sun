@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -106,29 +107,33 @@ class _OpenShiftCardState extends State<_OpenShiftCard> {
   Widget build(BuildContext context) {
     final loading = context.select((AttendantFillCubit c) => c.state.loading);
     return Center(
-      child: SanCard(
-        child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SanSectionHeader(
-                  title: 'افتح ورديتك',
-                  subtitle: 'لا يمكن تسجيل تعبئة لعملاء صان بدون وردية مفتوحة'),
-              const SizedBox(height: 24),
-              SanField(
-                  label: 'المضخات التي تعمل عليها',
-                  controller: _pumps,
-                  hint: '1,2,3,4',
-                  width: 360),
-              const SizedBox(height: 24),
-              PillButton('بدء الوردية',
-                  color: SanColors.secondary,
-                  height: 44,
-                  loading: loading,
-                  onPressed: () => context
-                      .read<AttendantFillCubit>()
-                      .openShift(pumps: _pumps.text.trim())),
-            ]),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: SanCard(
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SanSectionHeader(
+                    title: 'افتح ورديتك',
+                    subtitle:
+                        'لا يمكن تسجيل تعبئة لعملاء صان بدون وردية مفتوحة'),
+                const SizedBox(height: 24),
+                SanField(
+                    label: 'المضخات التي تعمل عليها',
+                    controller: _pumps,
+                    hint: '1,2,3,4',
+                    width: 360),
+                const SizedBox(height: 24),
+                PillButton('بدء الوردية',
+                    color: SanColors.secondary,
+                    height: 44,
+                    loading: loading,
+                    onPressed: () => context
+                        .read<AttendantFillCubit>()
+                        .openShift(pumps: _pumps.text.trim())),
+              ]),
+        ),
       ),
     );
   }
@@ -144,7 +149,34 @@ class _ScanCard extends StatefulWidget {
 class _ScanCardState extends State<_ScanCard> {
   final _code = TextEditingController();
   final _scanner =
-      MobileScannerController(detectionSpeed: DetectionSpeed.normal);
+      MobileScannerController(formats: const [BarcodeFormat.qrCode]);
+  bool _cameraRequested = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) {
+      MobileScannerPlatform.instance
+          .setWebBarcodeReader(WebBarcodeReader.zxingJs);
+      MobileScannerPlatform.instance
+          .setBarcodeLibraryScriptUrl('vendor/zxing/index.min.js');
+    }
+  }
+
+  Widget _cameraError(BuildContext context, MobileScannerException error) {
+    final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
+    return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Text(
+          denied
+              ? 'اسمح باستخدام الكاميرا من إعدادات الموقع في المتصفح، ثم أعد المحاولة.'
+              : 'تعذر تشغيل الكاميرا. تأكد من توصيلها وإتاحتها للمتصفح، أو أدخل الكود يدويًا.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white)),
+      TextButton(
+          onPressed: () => _scanner.start(),
+          child: const Text('إعادة المحاولة')),
+    ]);
+  }
 
   @override
   void dispose() {
@@ -154,7 +186,11 @@ class _ScanCardState extends State<_ScanCard> {
   }
 
   void _onDetect(BarcodeCapture cap) {
-    final v = cap.barcodes.isNotEmpty ? cap.barcodes.first.rawValue : null;
+    final v = cap.barcodes
+        .map((b) => b.rawValue)
+        .whereType<String>()
+        .where((v) => v.trim().isNotEmpty)
+        .firstOrNull;
     if (v == null || v.trim().isEmpty) return;
 
     context.read<AttendantFillCubit>().verify(v);
@@ -178,17 +214,27 @@ class _ScanCardState extends State<_ScanCard> {
             height: 330,
             child: Stack(alignment: Alignment.center, children: [
               Container(color: SanColors.black500),
-              MobileScanner(controller: _scanner, onDetect: _onDetect),
-              Container(
-                  width: 180,
-                  height: 180,
-                  decoration: BoxDecoration(
-                      border: Border.all(color: SanColors.primary, width: 3),
-                      borderRadius: BorderRadius.circular(16))),
-              const Positioned(
-                  bottom: 14,
-                  child: Text('وجّه الكاميرا نحو باركود السائق في تطبيق صان',
-                      style: TextStyle(color: Colors.white, fontSize: 12))),
+              if (s.customer != null)
+                const Text('تمت قراءة بيانات العميل',
+                    style: TextStyle(color: Colors.white))
+              else if (kIsWeb &&
+                  Uri.base.scheme != 'https' &&
+                  !['localhost', '127.0.0.1', '[::1]', '::1']
+                      .contains(Uri.base.host))
+                const Text(
+                    'افتح الموقع عبر HTTPS للسماح بالكاميرا أو أدخل الكود يدويًا.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white))
+              else if (!_cameraRequested)
+                FilledButton.icon(
+                    onPressed: () => setState(() => _cameraRequested = true),
+                    icon: const Icon(Icons.camera_alt),
+                    label: const Text('تشغيل كاميرا المسح'))
+              else
+                MobileScanner(
+                    controller: _scanner,
+                    onDetect: _onDetect,
+                    errorBuilder: _cameraError),
               if (s.loading)
                 const CircularProgressIndicator(color: SanColors.primary),
             ]),

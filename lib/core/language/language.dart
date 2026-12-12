@@ -1467,6 +1467,7 @@ class AppLocalizations {
       AppLanguageKeys.myOrders: 'طلباتي',
       AppLanguageKeys.map: 'الخريطة',
       AppLanguageKeys.requestService: 'أطلب خدمة',
+      AppLanguageKeys.myServices: 'خدماتي',
       AppLanguageKeys.services: 'الخدمات',
       AppLanguageKeys.searchPlaceholder: 'إبحث عن اي خدمة او اسم مركز او أي شئ',
       AppLanguageKeys.tireSpareParts: "قطع غيار الاطارات",
@@ -2964,6 +2965,7 @@ Providers will be notified of any major changes via the platform or email.
       AppLanguageKeys.myOrders: 'My orders',
       AppLanguageKeys.map: 'Map',
       AppLanguageKeys.requestService: 'Request a service',
+      AppLanguageKeys.myServices: 'My services',
       AppLanguageKeys.services: 'Services',
       AppLanguageKeys.searchPlaceholder:
           'Search for any service, center name, or anything',
