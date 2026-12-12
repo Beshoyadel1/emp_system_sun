@@ -8,6 +8,8 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'attendant_fill_cubit.dart';
 import 'core/petrol_api.dart';
+import 'core/petrol_qr_image_stub.dart'
+    if (dart.library.js_interop) 'core/petrol_qr_image_web.dart';
 import 'core/petrol_ui.dart';
 
 ImageProvider? customerImage(dynamic value) {
@@ -63,14 +65,12 @@ class _FillView extends StatelessWidget {
         }
         if (!s.hasShift) return const _OpenShiftCard();
         return LayoutBuilder(builder: (context, c) {
-          final wide = c.maxWidth >=
-              1100; // desktop: two columns like the design; mobile: stacked
-          final main = Column(children: [
-            const _ScanCard(),
-            const SizedBox(height: 24),
-            if (s.customer != null) const _CustomerCard(),
-          ]);
-          final side = _RecentFills(fills: s.fills);
+          final wide = c.maxWidth >= 1100;
+          final padding = c.maxWidth < 600 ? 16.0 : 32.0;
+          final main = s.customer == null
+              ? _ScanCard(padding: padding)
+              : _CustomerCard(padding: padding);
+          final side = _RecentFills(fills: s.fills, padding: padding);
           return SingleChildScrollView(
             padding: EdgeInsets.all(wide ? 32 : 16),
             child: wide
@@ -141,16 +141,20 @@ class _OpenShiftCardState extends State<_OpenShiftCard> {
 
 // ------------------------------------------------------------------ scanner
 class _ScanCard extends StatefulWidget {
-  const _ScanCard();
+  const _ScanCard({required this.padding});
+  final double padding;
   @override
   State<_ScanCard> createState() => _ScanCardState();
 }
 
 class _ScanCardState extends State<_ScanCard> {
   final _code = TextEditingController();
-  final _scanner =
-      MobileScannerController(formats: const [BarcodeFormat.qrCode]);
+  final _scanner = MobileScannerController(
+    formats: const [BarcodeFormat.qrCode],
+    cameraResolution: kIsWeb ? const Size(1280, 720) : null,
+  );
   bool _cameraRequested = false;
+  bool _readingImage = false;
 
   @override
   void initState() {
@@ -158,24 +162,51 @@ class _ScanCardState extends State<_ScanCard> {
     if (kIsWeb) {
       MobileScannerPlatform.instance
           .setWebBarcodeReader(WebBarcodeReader.zxingJs);
-      MobileScannerPlatform.instance
-          .setBarcodeLibraryScriptUrl('vendor/zxing/index.min.js');
     }
   }
 
+  Widget _cameraMessage(String message) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white)),
+      );
+
   Widget _cameraError(BuildContext context, MobileScannerException error) {
+    if (_scanner.value.isStarting) {
+      return _cameraMessage('جارٍ تشغيل الكاميرا…');
+    }
     final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
     return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      Text(
-          denied
-              ? 'اسمح باستخدام الكاميرا من إعدادات الموقع في المتصفح، ثم أعد المحاولة.'
-              : 'تعذر تشغيل الكاميرا. تأكد من توصيلها وإتاحتها للمتصفح، أو أدخل الكود يدويًا.',
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white)),
+      _cameraMessage(denied
+          ? 'تم حظر إذن الكاميرا'
+          : 'تعذر تشغيل الكاميرا. أعد المحاولة أو أدخل الكود يدويًا.'),
       TextButton(
           onPressed: () => _scanner.start(),
+          style: TextButton.styleFrom(foregroundColor: Colors.white),
           child: const Text('إعادة المحاولة')),
     ]);
+  }
+
+  Future<void> _scanImage() async {
+    setState(() => _readingImage = true);
+    try {
+      final image = await ImagePicker().pickImage(source: ImageSource.camera);
+      if (!mounted || image == null) return;
+      final code = await decodePetrolQrImage(image);
+      if (!mounted) return;
+      if (code == null || code.trim().isEmpty) {
+        showSanSnack(context, 'لم يظهر رمز QR واضح في الصورة.', error: true);
+        return;
+      }
+      await _verify(code);
+    } catch (_) {
+      if (mounted) {
+        showSanSnack(context, 'تعذرت قراءة رمز QR من الصورة.', error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _readingImage = false);
+    }
   }
 
   @override
@@ -191,9 +222,14 @@ class _ScanCardState extends State<_ScanCard> {
         .whereType<String>()
         .where((v) => v.trim().isNotEmpty)
         .firstOrNull;
-    if (v == null || v.trim().isEmpty) return;
+    if (v == null || _readingImage) return;
 
-    context.read<AttendantFillCubit>().verify(v);
+    _verify(v);
+  }
+
+  Future<void> _verify(String code) {
+    FocusScope.of(context).unfocus();
+    return context.read<AttendantFillCubit>().verify(code);
   }
 
   @override
@@ -201,6 +237,7 @@ class _ScanCardState extends State<_ScanCard> {
     final s = context.watch<AttendantFillCubit>().state;
     final shift = s.shift!;
     return SanCard(
+      padding: widget.padding,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SanSectionHeader(
           title: 'مسح باركود العميل',
@@ -211,35 +248,63 @@ class _ScanCardState extends State<_ScanCard> {
         ClipRRect(
           borderRadius: BorderRadius.circular(10),
           child: SizedBox(
-            height: 330,
+            height: widget.padding == 16 ? 220 : 330,
             child: Stack(alignment: Alignment.center, children: [
               Container(color: SanColors.black500),
-              if (s.customer != null)
-                const Text('تمت قراءة بيانات العميل',
-                    style: TextStyle(color: Colors.white))
-              else if (kIsWeb &&
+              if (kIsWeb &&
                   Uri.base.scheme != 'https' &&
                   !['localhost', '127.0.0.1', '[::1]', '::1']
                       .contains(Uri.base.host))
-                const Text(
-                    'افتح الموقع عبر HTTPS للسماح بالكاميرا أو أدخل الكود يدويًا.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white))
+                _cameraMessage('المسح المباشر يتطلب فتح الموقع عبر HTTPS.')
               else if (!_cameraRequested)
                 FilledButton.icon(
-                    onPressed: () => setState(() => _cameraRequested = true),
+                    onPressed: s.loading || _readingImage
+                        ? null
+                        : () => setState(() => _cameraRequested = true),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: SanColors.secondary,
+                      foregroundColor: Colors.white,
+                    ),
                     icon: const Icon(Icons.camera_alt),
                     label: const Text('تشغيل كاميرا المسح'))
               else
                 MobileScanner(
                     controller: _scanner,
                     onDetect: _onDetect,
+                    placeholderBuilder: (_) =>
+                        _cameraMessage('جارٍ تشغيل الكاميرا…'),
                     errorBuilder: _cameraError),
-              if (s.loading)
-                const CircularProgressIndicator(color: SanColors.primary),
             ]),
           ),
         ),
+        if (_cameraRequested)
+          ValueListenableBuilder<MobileScannerState>(
+            valueListenable: _scanner,
+            builder: (context, camera, _) {
+              if (camera.isStarting ||
+                  camera.error?.errorCode !=
+                      MobileScannerErrorCode.permissionDenied) {
+                return const SizedBox.shrink();
+              }
+              return const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: _CameraPermissionHint(),
+              );
+            },
+          ),
+        if (kIsWeb) ...[
+          const SizedBox(height: 12),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: PillButton('قراءة QR من صورة',
+                outline: true,
+                color: SanColors.secondary,
+                icon: Icons.add_a_photo_outlined,
+                height: 40,
+                loading: _readingImage,
+                onPressed: s.loading ? null : _scanImage),
+          ),
+        ],
         const SizedBox(height: 20),
         Wrap(
             crossAxisAlignment: WrapCrossAlignment.end,
@@ -251,20 +316,61 @@ class _ScanCardState extends State<_ScanCard> {
                   controller: _code,
                   hint: '_ _ _ _ _ _',
                   keyboardType: TextInputType.number,
+                  onSubmitted: (_) {
+                    if (!s.loading && !_readingImage) _verify(_code.text);
+                  },
                   width: 300),
               PillButton('تحقق',
                   height: 40,
-                  onPressed: () =>
-                      context.read<AttendantFillCubit>().verify(_code.text)),
+                  loading: s.loading && !_readingImage,
+                  onPressed: _readingImage ? null : () => _verify(_code.text)),
             ]),
       ]),
     );
   }
 }
 
+class _CameraPermissionHint extends StatelessWidget {
+  const _CameraPermissionHint();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: SanColors.dangerBg,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('طريقة السماح بالكاميرا',
+              style: TextStyle(fontWeight: FontWeight.w600)),
+          SizedBox(height: 8),
+          if (kIsWeb) ...[
+            Text(
+                'Chrome على أندرويد: افتح إعدادات Chrome، ثم إعدادات المواقع، ثم الكاميرا. اختر موقعنا من قائمة المواقع المحظورة واضغط «سماح».'),
+            SizedBox(height: 8),
+            Text(
+                'Safari على آيفون أو آيباد: افتح قائمة الصفحة بجانب العنوان، ثم إعدادات الموقع، ثم الكاميرا، واختر «سماح».'),
+            SizedBox(height: 8),
+            Text(
+                'على الكمبيوتر، افتح إعدادات الموقع بجانب العنوان أو من قائمة المتصفح، واسمح بالكاميرا.'),
+            SizedBox(height: 8),
+          ],
+          Text(kIsWeb
+              ? 'لو الحظر من إعدادات الجهاز، فعّل إذن الكاميرا للمتصفح. ارجع للصفحة واضغط «إعادة المحاولة».'
+              : 'افتح إعدادات الجهاز واسمح لهذا التطبيق باستخدام الكاميرا. ارجع للصفحة واضغط «إعادة المحاولة».'),
+        ],
+      ),
+    );
+  }
+}
+
 // ------------------------------------------------------------------ customer + fill form
 class _CustomerCard extends StatefulWidget {
-  const _CustomerCard();
+  const _CustomerCard({required this.padding});
+  final double padding;
   @override
   State<_CustomerCard> createState() => _CustomerCardState();
 }
@@ -277,6 +383,14 @@ class _CustomerCardState extends State<_CustomerCard> {
   String? _meterB64;
   bool _syncing = false;
   bool _enteredLiters = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Scrollable.ensureVisible(context);
+    });
+  }
 
   @override
   void dispose() {
@@ -347,48 +461,67 @@ class _CustomerCardState extends State<_CustomerCard> {
     _pump ??= pumps.isNotEmpty ? pumps.first : null;
     final p = _product(products);
 
-    Widget info(String label, Widget v) => Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-                border: Border.all(color: SanColors.black25),
-                borderRadius: BorderRadius.circular(10)),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label,
-                  style:
-                      const TextStyle(fontSize: 12, color: SanColors.black200)),
-              const SizedBox(height: 4),
-              DefaultTextStyle.merge(
-                  style: const TextStyle(fontSize: 16), child: v),
-            ]),
-          ),
+    Widget info(String label, Widget value) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+              border: Border.all(color: SanColors.black25),
+              borderRadius: BorderRadius.circular(10)),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label,
+                style:
+                    const TextStyle(fontSize: 12, color: SanColors.black200)),
+            const SizedBox(height: 4),
+            DefaultTextStyle.merge(
+                style: const TextStyle(fontSize: 16), child: value),
+          ]),
         );
 
+    final details = [
+      info('السيارة',
+          Text('${pick(c, 'PLATENO') ?? '—'} · ${pick(c, 'CARNAME') ?? ''}')),
+      info(
+        'الوقود المسموح',
+        Text(
+            allowed.map((e) => pick(e as Map, 'NAME')).join('، ').ifEmpty('—')),
+      ),
+      info(
+        isDriver ? 'الحد المتبقي' : 'رصيد المحفظة',
+        isDriver && allowance == null
+            ? const Text('—')
+            : isDriver && toI(pick(allowance ?? {}, 'LIMITTYPE')) == 2
+                ? Text('${money(pick(allowance!, 'REMAINING'))} لتر')
+                : RiyalAmount(
+                    money(isDriver
+                        ? pick(allowance ?? {}, 'REMAINING')
+                        : pick(c, 'WALLETBALANCE')),
+                    size: 16),
+      ),
+      info('أقصى مبلغ الآن',
+          RiyalAmount(money(pick(c, 'MAXAMOUNTNOW')), size: 16)),
+    ];
+    final customerName = (pick(c, 'USERNAME') ?? '').toString();
+    final station = [pick(c, 'STATIONNAME'), pick(c, 'BRANCHNAME')]
+        .whereType<String>()
+        .where((value) => value.isNotEmpty)
+        .join(' · ');
+
     return SanCard(
+      padding: widget.padding,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           CircleAvatar(
               foregroundImage: customerImage(pick(c, 'USERIMAGE')),
               radius: 28,
               backgroundColor: SanColors.primary50,
-              child: Text(
-                  (pick(c, 'USERNAME') ?? '؟')
-                          .toString()
-                          .characters
-                          .firstOrNull ??
-                      '؟',
+              child: Text(customerName.characters.firstOrNull ?? '؟',
                   style: const TextStyle(
                       fontSize: 20, color: SanColors.primary700))),
           const SizedBox(width: 12),
           Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (pick(c, 'PHONE') != null) Text(pick(c, 'PHONE').toString()),
-              Text([pick(c, 'STATIONNAME'), pick(c, 'BRANCHNAME')]
-                  .whereType<String>()
-                  .join(' · ')),
-              Text('${pick(c, 'USERNAME') ?? ''}',
+              Text(customerName,
                   style: const TextStyle(
                       fontSize: 18, fontWeight: FontWeight.w500)),
               Text(
@@ -397,47 +530,43 @@ class _CustomerCardState extends State<_CustomerCard> {
                       : 'عميل فرد',
                   style:
                       const TextStyle(fontSize: 14, color: SanColors.black200)),
+              if (pick(c, 'PHONE') case final phone?)
+                Text(phone.toString(), textDirection: TextDirection.ltr),
+              if (station.isNotEmpty) Text(station),
             ]),
           ),
-          SanChip(
-              canFill
-                  ? 'مصرّح بالتعبئة'
-                  : (pick(c, 'MESSAGE') ?? 'غير مصرّح').toString(),
-              kind: canFill ? 'ok' : 'bad'),
           IconButton(
-              onPressed: () =>
-                  context.read<AttendantFillCubit>().cancelCustomer(),
+              tooltip: 'إغلاق بيانات العميل',
+              onPressed: s.submitting
+                  ? null
+                  : () => context.read<AttendantFillCubit>().cancelCustomer(),
               icon: const Icon(Icons.close)),
         ]),
+        const SizedBox(height: 12),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: SanChip(
+            canFill
+                ? 'مصرّح بالتعبئة'
+                : (pick(c, 'MESSAGE') ?? 'غير مصرّح').toString(),
+            kind: canFill ? 'ok' : 'bad',
+          ),
+        ),
         const SizedBox(height: 20),
-        Row(children: [
-          info(
-              'السيارة',
-              Text(
-                  '${pick(c, 'PLATENO') ?? '—'} · ${pick(c, 'CARNAME') ?? ''}')),
-          const SizedBox(width: 12),
-          info(
-              'الوقود المسموح',
-              Text(allowed
-                  .map((e) => pick(e as Map, 'NAME'))
-                  .join('، ')
-                  .ifEmpty('—'))),
-          const SizedBox(width: 12),
-          info(
-              isDriver ? 'الحد المتبقي' : 'رصيد المحفظة',
-              isDriver && allowance == null
-                  ? const Text('—')
-                  : isDriver && toI(pick(allowance ?? {}, 'LIMITTYPE')) == 2
-                      ? Text('${money(pick(allowance!, 'REMAINING'))} لتر')
-                      : RiyalAmount(
-                          money(isDriver
-                              ? pick(allowance ?? {}, 'REMAINING')
-                              : pick(c, 'WALLETBALANCE')),
-                          size: 16)),
-          const SizedBox(width: 12),
-          info('أقصى مبلغ الآن',
-              RiyalAmount(money(pick(c, 'MAXAMOUNTNOW')), size: 16)),
-        ]),
+        LayoutBuilder(builder: (context, constraints) {
+          const gap = 12.0;
+          final available = constraints.maxWidth;
+          final columns = available >= 620 ? 4 : (available >= 256 ? 2 : 1);
+          final width = (available - gap * (columns - 1)) / columns;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final detail in details)
+                SizedBox(width: width, child: detail),
+            ],
+          );
+        }),
         if (canFill) ...[
           const SizedBox(height: 20),
           Wrap(
@@ -456,13 +585,15 @@ class _CustomerCardState extends State<_CustomerCard> {
                         DropdownButtonFormField<int>(
                           value: _productId,
                           isDense: true,
+                          isExpanded: true,
                           decoration: _dd(),
                           items: allowed.map((e) {
                             final m = e as Map;
                             return DropdownMenuItem(
                                 value: toI(pick(m, 'PROVSERVICEID')),
                                 child: Text(
-                                    '${pick(m, 'NAME')} · ${money(pick(m, 'PRICEPERLITER'))}'));
+                                    '${pick(m, 'NAME')} · ${money(pick(m, 'PRICEPERLITER'))}',
+                                    overflow: TextOverflow.ellipsis));
                           }).toList(),
                           onChanged: (v) => setState(() {
                             _productId = v;
@@ -498,6 +629,7 @@ class _CustomerCardState extends State<_CustomerCard> {
                         DropdownButtonFormField<String>(
                           value: _pump,
                           isDense: true,
+                          isExpanded: true,
                           decoration: _dd(),
                           items: pumps
                               .map((e) =>
@@ -517,40 +649,43 @@ class _CustomerCardState extends State<_CustomerCard> {
                     onPressed: _pickMeter),
               ]),
           const Divider(height: 40, color: SanColors.black25),
-          Row(children: [
-            Expanded(
-              child: Text(
-                p == null
-                    ? ''
-                    : 'سعر اللتر ${money(pick(p, 'PRICEPERLITER'))} · ${isDriver ? 'يُخصم من حصة الشركة' : 'يُخصم من محفظة العميل'}',
-                style: const TextStyle(fontSize: 14, color: SanColors.black300),
-              ),
-            ),
-            PillButton('تأكيد التعبئة',
-                color: SanColors.secondary,
-                height: 44,
-                loading: s.submitting, onPressed: () async {
-              final amount = double.tryParse(_amount.text);
-              final liters = double.tryParse(_liters.text);
-              if (_productId == null ||
-                  ((amount ?? 0) <= 0 && (liters ?? 0) <= 0)) {
-                showSanSnack(context, 'اختر نوع الوقود وأدخل المبلغ أو اللترات',
-                    error: true);
-                return;
-              }
-              if ((amount ?? 0) > toD(pick(c, 'MAXAMOUNTNOW')) + 0.009) {
-                showSanSnack(context, 'المبلغ أكبر من الحد المسموح',
-                    error: true);
-                return;
-              }
-              await context.read<AttendantFillCubit>().confirm(
-                  provServiceId: _productId!,
-                  amount: _enteredLiters ? null : amount,
-                  liters: _enteredLiters ? liters : null,
-                  pumpNo: _pump,
-                  meterImageBase64: _meterB64);
-            }),
-          ]),
+          Wrap(
+              spacing: 16,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (p != null)
+                  Text(
+                    'سعر اللتر ${money(pick(p, 'PRICEPERLITER'))} · ${isDriver ? 'يُخصم من حصة الشركة' : 'يُخصم من محفظة العميل'}',
+                    style: const TextStyle(
+                        fontSize: 14, color: SanColors.black300),
+                  ),
+                PillButton('تأكيد التعبئة',
+                    color: SanColors.secondary,
+                    height: 44,
+                    loading: s.submitting, onPressed: () async {
+                  final amount = double.tryParse(_amount.text);
+                  final liters = double.tryParse(_liters.text);
+                  if (_productId == null ||
+                      ((amount ?? 0) <= 0 && (liters ?? 0) <= 0)) {
+                    showSanSnack(
+                        context, 'اختر نوع الوقود وأدخل المبلغ أو اللترات',
+                        error: true);
+                    return;
+                  }
+                  if ((amount ?? 0) > toD(pick(c, 'MAXAMOUNTNOW')) + 0.009) {
+                    showSanSnack(context, 'المبلغ أكبر من الحد المسموح',
+                        error: true);
+                    return;
+                  }
+                  await context.read<AttendantFillCubit>().confirm(
+                      provServiceId: _productId!,
+                      amount: _enteredLiters ? null : amount,
+                      liters: _enteredLiters ? liters : null,
+                      pumpNo: _pump,
+                      meterImageBase64: _meterB64);
+                }),
+              ]),
         ],
       ]),
     );
@@ -571,10 +706,12 @@ class _CustomerCardState extends State<_CustomerCard> {
 
 // ------------------------------------------------------------------ recent fills (current shift)
 class _RecentFills extends StatelessWidget {
-  const _RecentFills({required this.fills});
+  const _RecentFills({required this.fills, required this.padding});
   final List<dynamic> fills;
+  final double padding;
   @override
   Widget build(BuildContext context) => SanCard(
+        padding: padding,
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SanSectionHeader(

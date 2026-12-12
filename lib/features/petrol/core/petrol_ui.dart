@@ -40,14 +40,16 @@ class RiyalAmount extends StatelessWidget {
   final Color symbolColor;
   final FontWeight weight;
   @override
-  Widget build(BuildContext context) =>
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        Text(value,
-            style: TextStyle(fontSize: size, color: color, fontWeight: weight)),
-        const SizedBox(width: 4),
-        Image.asset('assets/images/sar_logo_emp.png',
-            width: size, height: size, color: symbolColor),
-      ]);
+  Widget build(BuildContext context) => Wrap(
+          spacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(value,
+                style: TextStyle(
+                    fontSize: size, color: color, fontWeight: weight)),
+            Image.asset('assets/images/sar_logo_emp.png',
+                width: size, height: size, color: symbolColor),
+          ]);
 }
 
 /// Status chip (ok / wait / bad / grey).
@@ -211,7 +213,8 @@ class SanField extends StatelessWidget {
       this.keyboardType,
       this.width = 471,
       this.enabled = true,
-      this.onChanged});
+      this.onChanged,
+      this.onSubmitted});
   final String label;
   final TextEditingController? controller;
   final String? hint;
@@ -220,6 +223,7 @@ class SanField extends StatelessWidget {
   final double width;
   final bool enabled;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
   @override
   Widget build(BuildContext context) => SizedBox(
         width: width,
@@ -234,6 +238,7 @@ class SanField extends StatelessWidget {
               enabled: enabled,
               keyboardType: keyboardType,
               onChanged: onChanged,
+              onSubmitted: onSubmitted,
               style: const TextStyle(fontSize: 14),
               decoration: InputDecoration(
                 hintText: hint,
