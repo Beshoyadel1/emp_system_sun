@@ -603,6 +603,7 @@ class PaymentMethodType {
   static const int visa = 3;
   static const int applePay = 4;
   static const int points = 5;
+  static const int companyAccount = 7;
 }
 
 class PointsTransactionType {

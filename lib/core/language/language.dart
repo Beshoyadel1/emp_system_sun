@@ -1211,6 +1211,7 @@ class AppLocalizations {
 
       ////Wallet- Bonus - Send code to friend////
       AppLanguageKeys.wallet: 'المحفظة',
+      AppLanguageKeys.companyAccount: 'حساب المنشأة',
       AppLanguageKeys.currentBalance: 'رصيد الحالي',
       AppLanguageKeys.rechargeWallet: 'شحن المحفظة',
       AppLanguageKeys.walletTransactionDetails: 'تفاصيل عمليات المحفظة',
@@ -2702,6 +2703,7 @@ Providers will be notified of any major changes via the platform or email.
 
       ////Wallet- Bonus - Send code to friend////
       AppLanguageKeys.wallet: 'Wallet',
+      AppLanguageKeys.companyAccount: 'Company account',
       AppLanguageKeys.currentBalance: 'Current Balance',
       AppLanguageKeys.rechargeWallet: 'Recharge Wallet',
       AppLanguageKeys.walletTransactionDetails: 'Wallet Transaction Details',

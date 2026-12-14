@@ -27,20 +27,7 @@ class _SelectedScreenWidgetState extends State<SelectedScreenWidget> {
           width: double.infinity,
           padding: const EdgeInsetsDirectional.all(5),
           color: Colors.grey.withValues(alpha: 0.1),
-          child: context.read<AppCubit>().selectedPageFromOpenedPagesIndex >=
-              0 &&
-              context.read<AppCubit>().openedPages.isNotEmpty
-              ? context
-              .read<AppCubit>()
-              .openedPages
-              .where((element) =>
-          element.id ==
-              context
-                  .read<AppCubit>()
-                  .selectedPageFromOpenedPagesIndex)
-              .first
-              .page
-              : findPageByNumber(_appCubit.selectedPageIndex, appPages)?.page,
+          child: findPageByNumber(_appCubit.selectedPageIndex, appPages)?.page,
         );
       },
     );

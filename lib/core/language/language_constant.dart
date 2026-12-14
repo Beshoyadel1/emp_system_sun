@@ -1131,6 +1131,7 @@ class AppLanguageKeys {
 
   ////Wallet- Bonus - Send code to friend////
   static const String wallet = 'wallet';
+  static const String companyAccount = 'companyAccount';
   static const String currentBalance = 'currentBalance';
   static const String rechargeWallet = 'rechargeWallet';
   static const String walletTransactionDetails = 'walletTransactionDetails';

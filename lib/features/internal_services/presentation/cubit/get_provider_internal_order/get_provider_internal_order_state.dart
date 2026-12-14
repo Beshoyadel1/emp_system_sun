@@ -43,14 +43,17 @@ class GetProviderInternalOrderCubit
       };
       if (!statuses.contains(order.orderStatus)) return false;
     }
-    if (_serviceId != null) {
+    final primaryServiceId = order.primaryServiceId ??
+        (order.isFuelOrder ? MainCategoryConstants.petrolMainID : null);
+    if (_serviceId != null && primaryServiceId != _serviceId) {
       if (order.services == null) return null;
       if (!order.services!
           .any((s) => s.id == _serviceId || s.parentId == _serviceId)) {
         return false;
       }
     }
-    if (_allowedServiceIds != null) {
+    if (_allowedServiceIds != null &&
+        !_allowedServiceIds!.contains(primaryServiceId)) {
       if (order.services == null) return null;
       if (!order.services!.any((s) =>
           _allowedServiceIds!.contains(s.id) ||
@@ -135,10 +138,6 @@ class GetProviderInternalOrderCubit
       final allOrders = employee.permissions?.acceptAllOrders == true;
       final managesOrders =
           employee.permissions?.acceptAndRefuseAndAssignOrders == true;
-      _providerId = employee.employeeDetails?.provid;
-      _branchId = allOrders || managesOrders
-          ? null
-          : employee.employeeDetails?.branchid;
       _allowedServiceIds =
           managesOrders && !allOrders ? employee.serviceIds.toSet() : null;
       if (_allowedServiceIds?.isEmpty == true) {
@@ -152,6 +151,8 @@ class GetProviderInternalOrderCubit
           pageNumber: _allowedServiceIds == null ? requestedPage : 1,
           orderType: orderType,
           serviceId: serviceId);
+      _providerId = providerRequest.providerId;
+      _branchId = providerRequest.branchId;
       final response = await getProviderOrdersFunction(
         getProviderOrdersRequest: providerRequest,
       );

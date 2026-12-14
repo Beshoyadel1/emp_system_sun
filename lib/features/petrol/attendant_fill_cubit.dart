@@ -1,5 +1,5 @@
-// Attendant (employees portal) – fill flow state: shift → scan/verify → confirm.
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'core/petrol_api.dart';
 
@@ -13,6 +13,9 @@ class AttendantFillState {
     this.error,
     this.lastResult,
     this.submitting = false,
+    this.awaitingCustomer = false,
+    this.statusUnavailable = false,
+    this.confirmationCancelled = false,
   });
   final bool loading;
   final Map<String, dynamic>? shift; // null = no open shift
@@ -20,8 +23,11 @@ class AttendantFillState {
   final Map<String, dynamic>? customer; // VerifyCustomer result
   final String? tokenOrCode;
   final String? error;
-  final Map<String, dynamic>? lastResult; // ConfirmFill result
+  final Map<String, dynamic>? lastResult;
   final bool submitting;
+  final bool awaitingCustomer;
+  final bool statusUnavailable;
+  final bool confirmationCancelled;
 
   bool get hasShift => shift != null;
 
@@ -38,6 +44,9 @@ class AttendantFillState {
     Map<String, dynamic>? lastResult,
     bool clearResult = false,
     bool? submitting,
+    bool? awaitingCustomer,
+    bool? statusUnavailable,
+    bool? confirmationCancelled,
   }) =>
       AttendantFillState(
         loading: loading ?? this.loading,
@@ -48,6 +57,10 @@ class AttendantFillState {
         error: clearError ? null : (error ?? this.error),
         lastResult: clearResult ? null : (lastResult ?? this.lastResult),
         submitting: submitting ?? this.submitting,
+        awaitingCustomer: awaitingCustomer ?? this.awaitingCustomer,
+        statusUnavailable: statusUnavailable ?? this.statusUnavailable,
+        confirmationCancelled:
+            confirmationCancelled ?? this.confirmationCancelled,
       );
 }
 
@@ -55,18 +68,23 @@ class AttendantFillCubit extends Cubit<AttendantFillState> {
   AttendantFillCubit({required this.api, required this.employeeId})
       : super(const AttendantFillState());
   Timer? _expiry;
+  Timer? _statusCheck;
+  int _pollGeneration = 0;
+  int _shiftRequest = 0;
   DateTime? get _deadline =>
       toDate(pick(state.customer ?? {}, 'VERIFIEDUNTIL'));
   void _expired() {
-    if (!state.submitting)
+    if (!state.submitting && !state.awaitingCustomer) {
       emit(state.copyWith(
           clearCustomer: true,
           error: 'انتهت مهلة التحقق. امسح الكود من جديد.'));
+    }
   }
 
   @override
   Future<void> close() {
     _expiry?.cancel();
+    _statusCheck?.cancel();
     return super.close();
   }
 
@@ -74,14 +92,17 @@ class AttendantFillCubit extends Cubit<AttendantFillState> {
   final int employeeId;
 
   @override
-  void emit(AttendantFillState next) {
-    if (!isClosed) super.emit(next);
+  void emit(AttendantFillState state) {
+    if (!isClosed) super.emit(state);
   }
 
   Future<void> load() async {
+    if (state.submitting) return;
+    final request = ++_shiftRequest;
     emit(state.copyWith(loading: true, clearError: true));
     try {
       final r = await api.getCurrentShift(employeeId);
+      if (isClosed || request != _shiftRequest) return;
       final shift = r['shift'] ?? r['Shift'];
       emit(state.copyWith(
         loading: false,
@@ -90,11 +111,13 @@ class AttendantFillCubit extends Cubit<AttendantFillState> {
         fills: List<dynamic>.from(r['fills'] ?? r['Fills'] ?? const []),
       ));
     } catch (e) {
+      if (isClosed || request != _shiftRequest) return;
       emit(state.copyWith(loading: false, error: e.toString()));
     }
   }
 
   Future<void> openShift({String? pumps}) async {
+    if (state.loading || state.hasShift) return;
     emit(state.copyWith(loading: true, clearError: true));
     try {
       await api.openShift(employeeId: employeeId, pumps: pumps);
@@ -108,10 +131,18 @@ class AttendantFillCubit extends Cubit<AttendantFillState> {
   Future<void> verify(String tokenOrCode) async {
     final v = tokenOrCode.trim();
     if (v.isEmpty ||
+        !state.hasShift ||
         state.loading ||
         state.submitting ||
-        state.customer != null) return;
-    emit(state.copyWith(loading: true, clearError: true, clearResult: true));
+        state.customer != null) {
+      return;
+    }
+    emit(state.copyWith(
+      loading: true,
+      clearError: true,
+      clearResult: true,
+      confirmationCancelled: false,
+    ));
     try {
       final c =
           await api.verifyCustomer(employeeId: employeeId, tokenOrCode: v);
@@ -119,53 +150,131 @@ class AttendantFillCubit extends Cubit<AttendantFillState> {
       emit(state.copyWith(loading: false, customer: c, tokenOrCode: v));
       _expiry?.cancel();
       final until = _deadline;
-      if (until != null)
+      if (until != null) {
         _expiry = Timer(until.difference(DateTime.now()), _expired);
+      }
     } catch (e) {
       emit(state.copyWith(
           loading: false, error: e.toString(), clearCustomer: true));
     }
   }
 
-  Future<bool> confirm(
-      {required int provServiceId,
-      double? amount,
-      double? liters,
-      String? pumpNo,
-      String? meterImageBase64}) async {
-    if (state.loading || state.submitting || state.tokenOrCode == null)
-      return false;
+  Future<void> confirm({
+    required String pumpNo,
+    String? meterImageBase64,
+  }) async {
+    final customer = state.customer;
+    final tokenOrCode = state.tokenOrCode;
+    if (state.loading ||
+        state.submitting ||
+        state.awaitingCustomer ||
+        !state.hasShift ||
+        customer == null ||
+        tokenOrCode == null ||
+        pick(customer, 'CANFILL') != true ||
+        !PetrolRequestedFuel.fromJson(customer).isComplete ||
+        pumpNo.trim().isEmpty) {
+      return;
+    }
     final until = _deadline;
     if (until != null && !until.isAfter(DateTime.now())) {
       _expired();
-      return false;
+      return;
     }
     emit(state.copyWith(submitting: true, clearError: true));
     try {
-      final r = await api.confirmFill(
+      final response = await api.requestFillConfirmation(
         employeeId: employeeId,
-        tokenOrCode: state.tokenOrCode!,
-        provServiceId: provServiceId,
-        amount: amount,
-        liters: liters,
+        tokenOrCode: tokenOrCode,
         pumpNo: pumpNo,
         meterImageBase64: meterImageBase64,
       );
+      if (isClosed) return;
       _expiry?.cancel();
+      final token = _readToken(pick(response, 'TOKEN')?.toString()) ??
+          _readToken(pick(customer, 'TOKEN')?.toString()) ??
+          _readToken(tokenOrCode);
       emit(state.copyWith(
-          submitting: false, lastResult: r, clearCustomer: true));
-      await load();
-      return true;
+        submitting: false,
+        awaitingCustomer: true,
+        statusUnavailable: token == null,
+      ));
+      if (token != null) _scheduleStatusCheck(token, ++_pollGeneration);
     } catch (e) {
       emit(state.copyWith(submitting: false, error: e.toString()));
       if (until != null && !until.isAfter(DateTime.now())) _expired();
-      return false;
     }
   }
 
+  void _scheduleStatusCheck(String token, int generation) {
+    _statusCheck = Timer(
+      const Duration(seconds: 2),
+      () => _checkStatus(token, generation),
+    );
+  }
+
+  Future<void> _checkStatus(String token, int generation) async {
+    try {
+      final status = await api.getTokenStatus(token);
+      if (isClosed || generation != _pollGeneration) return;
+      if (status.state == PetrolTokenState.cancelled) {
+        emit(state.copyWith(
+          awaitingCustomer: false,
+          statusUnavailable: false,
+          clearCustomer: true,
+          confirmationCancelled: true,
+        ));
+        return;
+      }
+      if (status.completed) {
+        emit(state.copyWith(
+          awaitingCustomer: false,
+          statusUnavailable: false,
+          clearError: true,
+          clearCustomer: true,
+          lastResult: status.fill ?? const {},
+        ));
+        await load();
+        return;
+      }
+      emit(state.copyWith(statusUnavailable: false));
+    } catch (_) {
+      if (isClosed || generation != _pollGeneration) return;
+      emit(state.copyWith(statusUnavailable: true));
+    }
+    _scheduleStatusCheck(token, generation);
+  }
+
+  static String? _readToken(String? value) {
+    if (value == null) return null;
+    if (value.startsWith('SANP-')) return value;
+    if (value.startsWith('{')) {
+      try {
+        final json = jsonDecode(value);
+        if (json is Map) return _readToken(pick(json, 'TOKEN')?.toString());
+      } on FormatException {
+        return null;
+      }
+    }
+    final token = Uri.tryParse(value)?.queryParameters['token'];
+    return token?.startsWith('SANP-') == true ? token : null;
+  }
+
   void cancelCustomer() {
-    if (state.submitting) return;
+    if (state.submitting || state.awaitingCustomer) return;
     _expiry?.cancel();
     emit(state.copyWith(clearCustomer: true, clearError: true));
+  }
+
+  void stopTracking() {
+    if (!state.awaitingCustomer || !state.statusUnavailable) return;
+    _pollGeneration++;
+    _statusCheck?.cancel();
+    emit(state.copyWith(
+      awaitingCustomer: false,
+      statusUnavailable: false,
+      clearCustomer: true,
+    ));
+    unawaited(load());
   }
 }

@@ -8,15 +8,14 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'attendant_fill_cubit.dart';
 import 'core/petrol_api.dart';
-import 'core/petrol_qr_image_stub.dart'
-    if (dart.library.js_interop) 'core/petrol_qr_image_web.dart';
 import 'core/petrol_ui.dart';
 
 ImageProvider? customerImage(dynamic value) {
   if (value is! String || value.isEmpty) return null;
   final uri = Uri.tryParse(value);
-  if (uri?.scheme == 'https' || uri?.scheme == 'http')
+  if (uri?.scheme == 'https' || uri?.scheme == 'http') {
     return NetworkImage(value);
+  }
   try {
     return MemoryImage(base64Decode(value.split(',').last));
   } on FormatException {
@@ -24,18 +23,41 @@ ImageProvider? customerImage(dynamic value) {
   }
 }
 
-class AttendantFillPage extends StatelessWidget {
-  const AttendantFillPage({super.key, required this.employeeId, this.api});
+class AttendantFillPage extends StatefulWidget {
+  const AttendantFillPage({
+    super.key,
+    required this.employeeId,
+    this.api,
+    this.sessionCubit,
+  });
   final int employeeId;
   final PetrolApi? api;
+  final AttendantFillCubit? sessionCubit;
 
   @override
-  Widget build(BuildContext context) => BlocProvider(
-        create: (_) =>
-            AttendantFillCubit(api: api ?? PetrolApi(), employeeId: employeeId)
-              ..load(),
-        child: const _FillView(),
-      );
+  State<AttendantFillPage> createState() => _AttendantFillPageState();
+}
+
+class _AttendantFillPageState extends State<AttendantFillPage> {
+  @override
+  void initState() {
+    super.initState();
+    widget.sessionCubit?.load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = widget.sessionCubit;
+    return session == null
+        ? BlocProvider(
+            create: (_) => AttendantFillCubit(
+              api: widget.api ?? PetrolApi(),
+              employeeId: widget.employeeId,
+            )..load(),
+            child: const _FillView(),
+          )
+        : BlocProvider.value(value: session, child: const _FillView());
+  }
 }
 
 class _FillView extends StatelessWidget {
@@ -44,18 +66,15 @@ class _FillView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<AttendantFillCubit, AttendantFillState>(
-      listenWhen: (a, b) => a.error != b.error || a.lastResult != b.lastResult,
+      listenWhen: (a, b) => a.error != b.error,
       listener: (context, s) {
         if (s.error != null) showSanSnack(context, s.error!, error: true);
-        if (s.lastResult != null) {
-          showSanSnack(context,
-              'تمت التعبئة: ${money(pick(s.lastResult!, 'Amount'))} · ${pick(s.lastResult!, 'Liters')} لتر');
-        }
       },
       builder: (context, s) {
-        if (s.loading && s.shift == null && s.customer == null)
+        if (s.loading && s.shift == null && s.customer == null) {
           return const Center(child: CircularProgressIndicator());
-        if (!s.hasShift && s.error != null) {
+        }
+        if (!s.hasShift && s.customer == null && s.error != null) {
           return Center(
               child: TextButton.icon(
             onPressed: context.read<AttendantFillCubit>().load,
@@ -63,23 +82,48 @@ class _FillView extends StatelessWidget {
             label: const Text('تعذر تحميل الوردية · إعادة المحاولة'),
           ));
         }
-        if (!s.hasShift) return const _OpenShiftCard();
+        if (!s.hasShift && s.customer == null) return const _OpenShiftCard();
         return LayoutBuilder(builder: (context, c) {
           final wide = c.maxWidth >= 1100;
           final padding = c.maxWidth < 600 ? 16.0 : 32.0;
+          final fill = s.lastResult;
           final main = s.customer == null
               ? _ScanCard(padding: padding)
               : _CustomerCard(padding: padding);
           final side = _RecentFills(fills: s.fills, padding: padding);
           return SingleChildScrollView(
             padding: EdgeInsets.all(wide ? 32 : 16),
-            child: wide
-                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(flex: 930, child: main),
-                    const SizedBox(width: 28),
-                    Expanded(flex: 572, child: side),
-                  ])
-                : Column(children: [main, const SizedBox(height: 24), side]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (fill != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: SanChip(
+                      fill.isEmpty
+                          ? 'تمت التعبئة'
+                          : 'تمت التعبئة: ${money(pick(fill, 'Amount'))} ر.س · ${pick(fill, 'Liters')} لتر',
+                      kind: 'ok',
+                    ),
+                  ),
+                if (s.confirmationCancelled)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 16),
+                    child: SanChip('رفض العميل التأكيد أو أُلغيت العملية.',
+                        kind: 'bad'),
+                  ),
+                wide
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                            Expanded(flex: 930, child: main),
+                            const SizedBox(width: 28),
+                            Expanded(flex: 572, child: side),
+                          ])
+                    : Column(
+                        children: [main, const SizedBox(height: 24), side]),
+              ],
+            ),
           );
         });
       },
@@ -154,7 +198,6 @@ class _ScanCardState extends State<_ScanCard> {
     cameraResolution: kIsWeb ? const Size(1280, 720) : null,
   );
   bool _cameraRequested = false;
-  bool _readingImage = false;
 
   @override
   void initState() {
@@ -188,27 +231,6 @@ class _ScanCardState extends State<_ScanCard> {
     ]);
   }
 
-  Future<void> _scanImage() async {
-    setState(() => _readingImage = true);
-    try {
-      final image = await ImagePicker().pickImage(source: ImageSource.camera);
-      if (!mounted || image == null) return;
-      final code = await decodePetrolQrImage(image);
-      if (!mounted) return;
-      if (code == null || code.trim().isEmpty) {
-        showSanSnack(context, 'لم يظهر رمز QR واضح في الصورة.', error: true);
-        return;
-      }
-      await _verify(code);
-    } catch (_) {
-      if (mounted) {
-        showSanSnack(context, 'تعذرت قراءة رمز QR من الصورة.', error: true);
-      }
-    } finally {
-      if (mounted) setState(() => _readingImage = false);
-    }
-  }
-
   @override
   void dispose() {
     _scanner.dispose();
@@ -222,7 +244,7 @@ class _ScanCardState extends State<_ScanCard> {
         .whereType<String>()
         .where((v) => v.trim().isNotEmpty)
         .firstOrNull;
-    if (v == null || _readingImage) return;
+    if (v == null) return;
 
     _verify(v);
   }
@@ -258,7 +280,7 @@ class _ScanCardState extends State<_ScanCard> {
                 _cameraMessage('المسح المباشر يتطلب فتح الموقع عبر HTTPS.')
               else if (!_cameraRequested)
                 FilledButton.icon(
-                    onPressed: s.loading || _readingImage
+                    onPressed: s.loading
                         ? null
                         : () => setState(() => _cameraRequested = true),
                     style: FilledButton.styleFrom(
@@ -292,19 +314,6 @@ class _ScanCardState extends State<_ScanCard> {
               );
             },
           ),
-        if (kIsWeb) ...[
-          const SizedBox(height: 12),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: PillButton('قراءة QR من صورة',
-                outline: true,
-                color: SanColors.secondary,
-                icon: Icons.add_a_photo_outlined,
-                height: 40,
-                loading: _readingImage,
-                onPressed: s.loading ? null : _scanImage),
-          ),
-        ],
         const SizedBox(height: 20),
         Wrap(
             crossAxisAlignment: WrapCrossAlignment.end,
@@ -317,13 +326,13 @@ class _ScanCardState extends State<_ScanCard> {
                   hint: '_ _ _ _ _ _',
                   keyboardType: TextInputType.number,
                   onSubmitted: (_) {
-                    if (!s.loading && !_readingImage) _verify(_code.text);
+                    if (!s.loading) _verify(_code.text);
                   },
                   width: 300),
               PillButton('تحقق',
                   height: 40,
-                  loading: s.loading && !_readingImage,
-                  onPressed: _readingImage ? null : () => _verify(_code.text)),
+                  loading: s.loading,
+                  onPressed: () => _verify(_code.text)),
             ]),
       ]),
     );
@@ -376,13 +385,8 @@ class _CustomerCard extends StatefulWidget {
 }
 
 class _CustomerCardState extends State<_CustomerCard> {
-  final _amount = TextEditingController();
-  final _liters = TextEditingController();
   String? _pump;
-  int? _productId;
   String? _meterB64;
-  bool _syncing = false;
-  bool _enteredLiters = false;
 
   @override
   void initState() {
@@ -390,41 +394,6 @@ class _CustomerCardState extends State<_CustomerCard> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) Scrollable.ensureVisible(context);
     });
-  }
-
-  @override
-  void dispose() {
-    _amount.dispose();
-    _liters.dispose();
-    super.dispose();
-  }
-
-  Map<String, dynamic>? _product(List products) => products
-      .cast<Map>()
-      .map((e) => Map<String, dynamic>.from(e))
-      .where((p) => toI(pick(p, 'PROVSERVICEID')) == _productId)
-      .firstOrNull;
-
-  void _fromAmount(List products) {
-    if (_syncing) return;
-    final p = _product(products);
-    final price = p == null ? 0 : toD(pick(p, 'PRICEPERLITER'));
-    _enteredLiters = false;
-    final a = double.tryParse(_amount.text) ?? 0;
-    _syncing = true;
-    _liters.text = price > 0 && a > 0 ? (a / price).toStringAsFixed(2) : '';
-    _syncing = false;
-  }
-
-  void _fromLiters(List products) {
-    if (_syncing) return;
-    final p = _product(products);
-    final price = p == null ? 0 : toD(pick(p, 'PRICEPERLITER'));
-    _enteredLiters = true;
-    final l = double.tryParse(_liters.text) ?? 0;
-    _syncing = true;
-    _amount.text = price > 0 && l > 0 ? (l * price).toStringAsFixed(2) : '';
-    _syncing = false;
   }
 
   Future<void> _pickMeter() async {
@@ -444,22 +413,18 @@ class _CustomerCardState extends State<_CustomerCard> {
   Widget build(BuildContext context) {
     final s = context.watch<AttendantFillCubit>().state;
     final c = s.customer!;
-    final products = List<dynamic>.from(pick(c, 'PRODUCTS') ?? const []);
-    final allowed =
-        products.where((p) => pick(p as Map, 'ISALLOWED') == true).toList();
-    _productId ??= allowed.isNotEmpty
-        ? toI(pick(allowed.first as Map, 'PROVSERVICEID'))
-        : null;
+    final fuel = PetrolRequestedFuel.fromJson(c);
     final canFill = pick(c, 'CANFILL') == true;
-    final allowance = pick(c, 'ALLOWANCE') as Map?;
+    final allowance = pick(c, 'ALLOWANCE');
     final isDriver = toI(pick(c, 'USERTYPE')) == 3;
-    final pumps = (pick(s.shift!, 'PUMPS')?.toString() ?? '1,2,3,4')
+    final pumps = (pick(s.shift ?? {}, 'PUMPS')?.toString() ?? '')
         .split(',')
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .toList();
-    _pump ??= pumps.isNotEmpty ? pumps.first : null;
-    final p = _product(products);
+        .map((pump) => pump.trim())
+        .where((pump) => pump.isNotEmpty)
+        .toSet();
+    final pump =
+        pumps.isEmpty ? _pump : (pumps.contains(_pump) ? _pump : pumps.first);
+    final busy = s.submitting || s.awaitingCustomer;
 
     Widget info(String label, Widget value) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -480,25 +445,27 @@ class _CustomerCardState extends State<_CustomerCard> {
     final details = [
       info('السيارة',
           Text('${pick(c, 'PLATENO') ?? '—'} · ${pick(c, 'CARNAME') ?? ''}')),
-      info(
-        'الوقود المسموح',
-        Text(
-            allowed.map((e) => pick(e as Map, 'NAME')).join('، ').ifEmpty('—')),
-      ),
-      info(
-        isDriver ? 'الحد المتبقي' : 'رصيد المحفظة',
-        isDriver && allowance == null
-            ? const Text('—')
-            : isDriver && toI(pick(allowance ?? {}, 'LIMITTYPE')) == 2
-                ? Text('${money(pick(allowance!, 'REMAINING'))} لتر')
-                : RiyalAmount(
-                    money(isDriver
-                        ? pick(allowance ?? {}, 'REMAINING')
-                        : pick(c, 'WALLETBALANCE')),
-                    size: 16),
-      ),
-      info('أقصى مبلغ الآن',
-          RiyalAmount(money(pick(c, 'MAXAMOUNTNOW')), size: 16)),
+      if (fuel.name.isNotEmpty) info('الوقود المطلوب', Text(fuel.name)),
+      if (fuel.price > 0)
+        info('سعر اللتر', RiyalAmount(money(fuel.price), size: 16)),
+      if (fuel.amount > 0)
+        info('المبلغ المطلوب', RiyalAmount(money(fuel.amount), size: 16)),
+      if (fuel.liters > 0)
+        info('الكمية المطلوبة', Text('${money(fuel.liters)} لتر')),
+      if (isDriver && allowance is Map && pick(allowance, 'REMAINING') != null)
+        info(
+          'الحد المتبقي',
+          toI(pick(allowance, 'LIMITTYPE')) == 2
+              ? Text('${money(pick(allowance, 'REMAINING'))} لتر')
+              : RiyalAmount(money(pick(allowance, 'REMAINING')), size: 16),
+        ),
+      if (!isDriver)
+        info(
+          'رصيد المحفظة',
+          pick(c, 'WALLETBALANCE') == null
+              ? const Text('—')
+              : RiyalAmount(money(pick(c, 'WALLETBALANCE')), size: 16),
+        ),
     ];
     final customerName = (pick(c, 'USERNAME') ?? '').toString();
     final station = [pick(c, 'STATIONNAME'), pick(c, 'BRANCHNAME')]
@@ -537,7 +504,7 @@ class _CustomerCardState extends State<_CustomerCard> {
           ),
           IconButton(
               tooltip: 'إغلاق بيانات العميل',
-              onPressed: s.submitting
+              onPressed: busy
                   ? null
                   : () => context.read<AttendantFillCubit>().cancelCustomer(),
               icon: const Icon(Icons.close)),
@@ -546,10 +513,12 @@ class _CustomerCardState extends State<_CustomerCard> {
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: SanChip(
-            canFill
-                ? 'مصرّح بالتعبئة'
-                : (pick(c, 'MESSAGE') ?? 'غير مصرّح').toString(),
-            kind: canFill ? 'ok' : 'bad',
+            s.awaitingCustomer
+                ? 'بانتظار تأكيد العميل'
+                : canFill
+                    ? 'مصرّح بالتعبئة'
+                    : (pick(c, 'MESSAGE') ?? 'غير مصرّح').toString(),
+            kind: !canFill ? 'bad' : (s.awaitingCustomer ? 'wait' : 'ok'),
           ),
         ),
         const SizedBox(height: 20),
@@ -567,125 +536,82 @@ class _CustomerCardState extends State<_CustomerCard> {
             ],
           );
         }),
-        if (canFill) ...[
+        if (s.awaitingCustomer) ...[
+          const SizedBox(height: 16),
+          Text(s.statusUnavailable
+              ? 'تعذر التحقق من حالة التأكيد حاليًا. راجع سجل التعبئة قبل متابعة العملية.'
+              : 'تم إرسال طلب التأكيد. ستظهر نتيجة العملية بعد رد العميل.'),
+          if (s.statusUnavailable)
+            TextButton(
+              onPressed: context.read<AttendantFillCubit>().stopTracking,
+              child: const Text('رجوع للمسح بعد مراجعة السجل'),
+            ),
+        ] else if (canFill && !fuel.isComplete) ...[
+          const SizedBox(height: 16),
+          const Text(
+              'بيانات طلب الوقود غير مكتملة. اطلب من العميل إنشاء كود تعبئة جديد.'),
+        ] else if (canFill) ...[
           const SizedBox(height: 20),
           Wrap(
-              spacing: 16,
-              runSpacing: 16,
-              crossAxisAlignment: WrapCrossAlignment.end,
-              children: [
-                SizedBox(
-                  width: 200,
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('نوع الوقود',
-                            style: TextStyle(fontSize: 14)),
-                        const SizedBox(height: 8),
-                        DropdownButtonFormField<int>(
-                          value: _productId,
-                          isDense: true,
-                          isExpanded: true,
-                          decoration: _dd(),
-                          items: allowed.map((e) {
-                            final m = e as Map;
-                            return DropdownMenuItem(
-                                value: toI(pick(m, 'PROVSERVICEID')),
-                                child: Text(
-                                    '${pick(m, 'NAME')} · ${money(pick(m, 'PRICEPERLITER'))}',
-                                    overflow: TextOverflow.ellipsis));
-                          }).toList(),
-                          onChanged: (v) => setState(() {
-                            _productId = v;
-                            _fromAmount(products);
-                          }),
-                        ),
-                      ]),
+            spacing: 16,
+            runSpacing: 16,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: [
+              SizedBox(
+                width: 200,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('رقم المضخة'),
+                    const SizedBox(height: 8),
+                    if (pumps.isNotEmpty)
+                      DropdownButtonFormField<String>(
+                        initialValue: pump,
+                        isExpanded: true,
+                        decoration: _dd(),
+                        items: [
+                          for (final value in pumps)
+                            DropdownMenuItem(value: value, child: Text(value)),
+                        ],
+                        onChanged: busy
+                            ? null
+                            : (value) => setState(() => _pump = value),
+                      )
+                    else
+                      TextField(
+                        enabled: !busy,
+                        decoration: _dd(),
+                        onChanged: (value) =>
+                            setState(() => _pump = value.trim()),
+                      ),
+                  ],
                 ),
-                SanField(
-                    label: 'المبلغ',
-                    controller: _amount,
-                    suffix: 'ر.س',
-                    width: 200,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) => _fromAmount(products)),
-                SanField(
-                    label: 'أو اللترات',
-                    controller: _liters,
-                    suffix: 'لتر',
-                    width: 200,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) => _fromLiters(products)),
-                SizedBox(
-                  width: 200,
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('رقم المضخة',
-                            style: TextStyle(fontSize: 14)),
-                        const SizedBox(height: 8),
-                        DropdownButtonFormField<String>(
-                          value: _pump,
-                          isDense: true,
-                          isExpanded: true,
-                          decoration: _dd(),
-                          items: pumps
-                              .map((e) =>
-                                  DropdownMenuItem(value: e, child: Text(e)))
-                              .toList(),
-                          onChanged: (v) => setState(() => _pump = v),
-                        ),
-                      ]),
-                ),
-                PillButton(
-                    _meterB64 == null
-                        ? 'صورة عدّاد المضخة'
-                        : 'تم إرفاق الصورة ✓',
-                    outline: true,
-                    icon: Icons.photo_camera_outlined,
-                    height: 40,
-                    onPressed: _pickMeter),
-              ]),
+              ),
+              PillButton(
+                _meterB64 == null ? 'صورة عدّاد المضخة' : 'تم إرفاق الصورة ✓',
+                outline: true,
+                icon: Icons.photo_camera_outlined,
+                height: 40,
+                onPressed: busy ? null : _pickMeter,
+              ),
+            ],
+          ),
           const Divider(height: 40, color: SanColors.black25),
-          Wrap(
-              spacing: 16,
-              runSpacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (p != null)
-                  Text(
-                    'سعر اللتر ${money(pick(p, 'PRICEPERLITER'))} · ${isDriver ? 'يُخصم من حصة الشركة' : 'يُخصم من محفظة العميل'}',
-                    style: const TextStyle(
-                        fontSize: 14, color: SanColors.black300),
-                  ),
-                PillButton('تأكيد التعبئة',
-                    color: SanColors.secondary,
-                    height: 44,
-                    loading: s.submitting, onPressed: () async {
-                  final amount = double.tryParse(_amount.text);
-                  final liters = double.tryParse(_liters.text);
-                  if (_productId == null ||
-                      ((amount ?? 0) <= 0 && (liters ?? 0) <= 0)) {
-                    showSanSnack(
-                        context, 'اختر نوع الوقود وأدخل المبلغ أو اللترات',
-                        error: true);
-                    return;
-                  }
-                  if ((amount ?? 0) > toD(pick(c, 'MAXAMOUNTNOW')) + 0.009) {
-                    showSanSnack(context, 'المبلغ أكبر من الحد المسموح',
-                        error: true);
-                    return;
-                  }
-                  await context.read<AttendantFillCubit>().confirm(
-                      provServiceId: _productId!,
-                      amount: _enteredLiters ? null : amount,
-                      liters: _enteredLiters ? liters : null,
-                      pumpNo: _pump,
-                      meterImageBase64: _meterB64);
-                }),
-              ]),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: PillButton(
+              'إرسال طلب التأكيد',
+              color: SanColors.secondary,
+              height: 44,
+              loading: s.submitting,
+              onPressed: (pump ?? '').isEmpty
+                  ? null
+                  : () => context.read<AttendantFillCubit>().confirm(
+                        pumpNo: pump!,
+                        meterImageBase64: _meterB64,
+                      ),
+            ),
+          ),
         ],
       ]),
     );
@@ -749,8 +675,4 @@ class _RecentFills extends StatelessWidget {
             ),
         ]),
       );
-}
-
-extension on String {
-  String ifEmpty(String other) => isEmpty ? other : this;
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:emp_system_sun/core/services/auth_session.dart';
 import 'package:emp_system_sun/features/auth_page/data/model/create_user_model/create_user_request.dart';
+import 'package:emp_system_sun/features/auth_page/data/model/create_user_model/employee_wrapper_request.dart';
 
 class StoredAuthSession {
   const StoredAuthSession(this.user, this.password);
@@ -96,6 +97,27 @@ class AuthLocalStorage {
         await _storage.delete(key: userKey);
         await _storage.delete(key: passwordKey);
         await _storage.delete(key: fcmTokenKey);
+      });
+
+  static Future<bool> updateEmployeeAccess({
+    required int version,
+    required int userId,
+    required EmployeeWrapperRequest? employee,
+  }) =>
+      _serialize(() async {
+        if (!AuthSession.isCurrent(version)) return false;
+        final session = await _readSession();
+        if (session == null ||
+            session.user.userid != userId ||
+            !AuthSession.isCurrent(version)) {
+          return false;
+        }
+        final user = CreateUserRequest.fromJson({
+          ...session.user.toJson(),
+          'employeeDetails': employee?.toJson(),
+        });
+        await _writeSession(StoredAuthSession(user, session.password));
+        return AuthSession.isCurrent(version);
       });
 
   static Future<void> saveFcmToken(String token, {required int version}) =>

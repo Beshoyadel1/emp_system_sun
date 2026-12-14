@@ -28,7 +28,7 @@ class EmployeeWrapperRequest {
     }
 
     final employeeJson = field('employeeDetails');
-    final servicesJson = field('serviceIds');
+    final servicesJson = field('serviceIds') ?? field('services');
     final permissionsJson = field('permissions');
 
     return EmployeeWrapperRequest(
@@ -100,22 +100,24 @@ class EmployeePermissionsRequest {
       return null;
     }
 
+    bool? flag(String name) =>
+        switch (permission(name)?.toString().toLowerCase()) {
+          'true' || '1' => true,
+          'false' || '0' => false,
+          _ => null,
+        };
+
     return EmployeePermissionsRequest(
-      employeeId: permission('employeeid'),
-      acceptAllOrders: permission('acceptallorders') == null
-          ? null
-          : [true, 1].contains(permission('acceptallorders')),
-      acceptAndRefuseAndAssignOrders:
-          permission("acceptandrefuseandassignorders"),
-      harage: json["harage"],
-      maintenanceAndInternalServices: json["maintenanceandinternalservices"],
-      mobileServices: json["mobileservices"],
-      spareParts: json["spareparts"],
-      servicePackage: json["servicepackage"],
-      petrol: permission('petrol') == null
-          ? null
-          : [true, 1].contains(permission('petrol')),
-      cancelPetrolFill: [true, 1].contains(permission('cancelpetrolfill')),
+      employeeId: int.tryParse('${permission('employeeid')}'),
+      acceptAllOrders: flag('acceptallorders'),
+      acceptAndRefuseAndAssignOrders: flag('acceptandrefuseandassignorders'),
+      harage: flag('harage'),
+      maintenanceAndInternalServices: flag('maintenanceandinternalservices'),
+      mobileServices: flag('mobileservices'),
+      spareParts: flag('spareparts'),
+      servicePackage: flag('servicepackage'),
+      petrol: flag('petrol'),
+      cancelPetrolFill: flag('cancelpetrolfill'),
     );
   }
 

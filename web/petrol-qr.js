@@ -1,6 +1,5 @@
 (() => {
-  const { BrowserMultiFormatReader, BrowserQRCodeReader, NotFoundException } =
-    window.ZXing ?? {};
+  const BrowserMultiFormatReader = window.ZXing?.BrowserMultiFormatReader;
   if (!BrowserMultiFormatReader) return;
 
   // ZXing sets a muted attribute, but mobile playback checks the property.
@@ -18,21 +17,6 @@
       ]);
     } finally {
       clearTimeout(timeout);
-    }
-  };
-
-  window.decodePetrolQrImage = async (bytes) => {
-    const url = URL.createObjectURL(new Blob([bytes]));
-    try {
-      const image = new Image();
-      image.src = url;
-      await image.decode();
-      return new BrowserQRCodeReader().decode(image).getText();
-    } catch (error) {
-      if (error instanceof NotFoundException) return null;
-      throw error;
-    } finally {
-      URL.revokeObjectURL(url);
     }
   };
 })();
