@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'attendant_fill_cubit.dart';
+import 'core/camera_startup.dart';
 import 'core/petrol_api.dart';
 import 'core/petrol_ui.dart';
 
@@ -198,10 +200,14 @@ class _ScanCardState extends State<_ScanCard> {
     cameraResolution: kIsWeb ? const Size(1280, 720) : null,
   );
   bool _cameraRequested = false;
+  bool _cameraStartTimedOut = false;
+  bool _cameraSetupFailed = false;
+  Timer? _cameraStartTimer;
 
   @override
   void initState() {
     super.initState();
+    _scanner.addListener(_onCameraStateChanged);
     if (kIsWeb) {
       MobileScannerPlatform.instance
           .setWebBarcodeReader(WebBarcodeReader.zxingJs);
@@ -215,17 +221,82 @@ class _ScanCardState extends State<_ScanCard> {
             style: const TextStyle(color: Colors.white)),
       );
 
+  void _watchCameraStart() {
+    _cameraStartTimer?.cancel();
+    _cameraStartTimer = Timer(Duration(seconds: kIsWeb ? 25 : 15), () {
+      final camera = _scanner.value;
+      if (!mounted ||
+          camera.isRunning ||
+          (camera.error != null && !camera.isStarting)) {
+        return;
+      }
+      setState(() => _cameraStartTimedOut = true);
+    });
+  }
+
+  void _onCameraStateChanged() {
+    final camera = _scanner.value;
+    if (camera.isStarting || (!camera.isRunning && camera.error == null)) {
+      return;
+    }
+    _cameraStartTimer?.cancel();
+    endCameraStartup(keepPreview: camera.isRunning);
+  }
+
+  void _requestCamera() {
+    final ready = beginCameraStartup();
+    setState(() {
+      _cameraSetupFailed = !ready;
+      _cameraRequested = ready;
+    });
+    if (ready) _watchCameraStart();
+  }
+
+  void _retryCamera() {
+    final ready = beginCameraStartup();
+    setState(() {
+      _cameraStartTimedOut = false;
+      _cameraSetupFailed = !ready;
+      if (!ready) _cameraRequested = false;
+    });
+    if (!ready) return;
+    _watchCameraStart();
+    unawaited(_scanner.start());
+  }
+
+  String get _cameraDiagnostic {
+    final stage = switch (cameraStartupStage) {
+      'library' => 'تحميل قارئ الـQR',
+      'permission' => 'انتظار إذن الكاميرا من المتصفح',
+      'request' => 'الحصول على بث الكاميرا من المتصفح',
+      'fallback' => 'فتح الكاميرا بإعدادات أبسط',
+      'settings' => 'تجهيز إعدادات الكاميرا',
+      'preview' => 'تشغيل معاينة الفيديو',
+      _ => 'تهيئة قارئ الـQR بعد تشغيل المعاينة',
+    };
+    final error = cameraStartupError;
+    return error.isEmpty ? 'مرحلة التعليق: $stage' : '$stage ($error)';
+  }
+
+  Widget _cameraStartingMessage() => _cameraMessage(
+        _cameraStartTimedOut
+            ? 'استغرق تشغيل الكاميرا وقتًا أطول من المتوقع. '
+                '${kIsWeb ? '$_cameraDiagnostic. حدّث الصفحة' : 'أعد فتح شاشة المسح'} أو أدخل الكود يدويًا.'
+            : 'جارٍ تشغيل الكاميرا…',
+      );
+
   Widget _cameraError(BuildContext context, MobileScannerException error) {
     if (_scanner.value.isStarting) {
-      return _cameraMessage('جارٍ تشغيل الكاميرا…');
+      return _cameraStartingMessage();
     }
     final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
     return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
       _cameraMessage(denied
           ? 'تم حظر إذن الكاميرا'
           : 'تعذر تشغيل الكاميرا. أعد المحاولة أو أدخل الكود يدويًا.'),
+      if (kIsWeb) _cameraMessage(_cameraDiagnostic),
       TextButton(
-          onPressed: () => _scanner.start(),
+          onPressed: _retryCamera,
           style: TextButton.styleFrom(foregroundColor: Colors.white),
           child: const Text('إعادة المحاولة')),
     ]);
@@ -233,6 +304,9 @@ class _ScanCardState extends State<_ScanCard> {
 
   @override
   void dispose() {
+    _cameraStartTimer?.cancel();
+    _scanner.removeListener(_onCameraStateChanged);
+    if (_cameraRequested) endCameraStartup();
     _scanner.dispose();
     _code.dispose();
     super.dispose();
@@ -278,11 +352,17 @@ class _ScanCardState extends State<_ScanCard> {
                   !['localhost', '127.0.0.1', '[::1]', '::1']
                       .contains(Uri.base.host))
                 _cameraMessage('المسح المباشر يتطلب فتح الموقع عبر HTTPS.')
+              else if (_cameraSetupFailed)
+                Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  _cameraMessage(_cameraDiagnostic),
+                  TextButton(
+                    onPressed: _requestCamera,
+                    child: const Text('إعادة المحاولة'),
+                  ),
+                ])
               else if (!_cameraRequested)
                 FilledButton.icon(
-                    onPressed: s.loading
-                        ? null
-                        : () => setState(() => _cameraRequested = true),
+                    onPressed: s.loading ? null : _requestCamera,
                     style: FilledButton.styleFrom(
                       backgroundColor: SanColors.secondary,
                       foregroundColor: Colors.white,
@@ -293,8 +373,7 @@ class _ScanCardState extends State<_ScanCard> {
                 MobileScanner(
                     controller: _scanner,
                     onDetect: _onDetect,
-                    placeholderBuilder: (_) =>
-                        _cameraMessage('جارٍ تشغيل الكاميرا…'),
+                    placeholderBuilder: (_) => _cameraStartingMessage(),
                     errorBuilder: _cameraError),
             ]),
           ),
