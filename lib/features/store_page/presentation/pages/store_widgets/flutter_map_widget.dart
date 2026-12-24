@@ -1,102 +1,65 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import '../../../../../core/theming/assets.dart';
+
 import '../../../../../core/theming/colors.dart';
 
 class FlutterMapWidget extends StatelessWidget {
-  const FlutterMapWidget(
-      {
+  const FlutterMapWidget({
     super.key,
-    required this.centerLocation,
+    required this.initialCenter,
+    required this.selectedLocation,
     required this.mapController,
-    this.onLocationSelected,
+    required this.onLocationSelected,
   });
 
-  final LatLng centerLocation;
+  static const minZoom = 2.0;
+  static const maxZoom = 19.0;
+  static const initialZoom = 13.0;
+
+  final LatLng initialCenter;
+  final LatLng? selectedLocation;
   final MapController mapController;
-  final ValueChanged<LatLng>? onLocationSelected;
+  final ValueChanged<LatLng> onLocationSelected;
 
   @override
   Widget build(BuildContext context) {
+    final point = selectedLocation;
     return FlutterMap(
       mapController: mapController,
       options: MapOptions(
-        center: centerLocation,
-        zoom: 13.0,
-        onTap: (_, point) => onLocationSelected?.call(point),
+        center: initialCenter,
+        zoom: initialZoom,
+        minZoom: minZoom,
+        maxZoom: maxZoom,
+        interactiveFlags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+        onTap: (_, point) => onLocationSelected(point),
       ),
       children: [
         TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'com.example.smat_admin',
+          userAgentPackageName: 'com.example.emp_system_sun',
+          maxZoom: maxZoom,
         ),
-        CircleLayer(
-          circles: [
-            CircleMarker(
-              point: centerLocation,
-              color: AppColors.lightOrangeColor.withAlpha(60),
-              borderStrokeWidth: 2,
-              borderColor: AppColors.orangeColor,
-              useRadiusInMeter: true,
-              radius: 1500,
-            ),
-          ],
-        ),
-        MarkerLayer(
-          markers: [
-            Marker(
-              builder: (context) =>
-                  Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: Colors.deepOrange.withOpacity(0.2),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          color: Colors.deepOrange.withOpacity(0.3),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      Container(
-                        width: 18,
-                        height: 18,
-                        decoration: const BoxDecoration(
-                          color: AppColors.orangeColor,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ],
+        if (point != null)
+          MarkerLayer(
+            markers: [
+              Marker(
+                point: point,
+                width: 36,
+                height: 36,
+                // The tip of the 24-unit location icon is at y = 22.
+                anchorPos: AnchorPos.exactly(Anchor(18, 33)),
+                builder: (_) => const IgnorePointer(
+                  child: Icon(
+                    Icons.location_on,
+                    color: AppColors.orangeColor,
+                    size: 36,
                   ),
-              width: 60.0,
-              height: 60.0,
-              point: centerLocation,
-
-            ),
-            Marker(
-              builder: (context) =>
-                  Image.asset(
-                    AppImageKeys.carLocation,
-                    width: 32,
-                    height: 19,
-                  ),
-              width: 40.0,
-              height: 40.0,
-              point: LatLng(
-                centerLocation.latitude - 0.0064,
-                centerLocation.longitude,
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
       ],
     );
   }

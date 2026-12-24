@@ -26,10 +26,11 @@ class GetProviderOrdersRequest {
   }) {
     final broadAccess = employee.permissions?.acceptAllOrders == true ||
         employee.permissions?.acceptAndRefuseAndAssignOrders == true;
+    final branchId = employee.employeeDetails?.branchid;
     return GetProviderOrdersRequest(
       providerId: employee.employeeDetails?.provid,
       employeeId: broadAccess ? null : employee.employeeDetails?.id,
-      branchId: broadAccess ? null : employee.employeeDetails?.branchid,
+      branchId: (branchId ?? 0) > 0 ? branchId : null,
       pageNumber: pageNumber,
       orderType: orderType,
       serviceId: serviceId,

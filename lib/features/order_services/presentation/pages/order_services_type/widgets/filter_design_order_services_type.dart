@@ -11,6 +11,7 @@ import '../../../../../../../../../features/internal_services/presentation/pages
 import '../../../../../../../../../features/spare_parts/presentation/custom_widget/app_pagination.dart';
 import '../../../../../../../core/theming/assets.dart';
 import '../../../../../../../core/language/language_constant.dart';
+import '../../../../../../../core/language/language.dart';
 
 class FilterDesignOrderServicesType extends StatelessWidget {
   final int? serviceId;
@@ -49,10 +50,21 @@ class FilterDesignOrderServicesType extends StatelessWidget {
                         ? order.services!.first
                         : null;
 
-                    final serviceTitle = OrderFunctions.getServiceTitle(
+                    final itemTitle = OrderFunctions.getServiceTitle(
                       context: context,
                       service: service,
                     );
+                    final categoryTitle = OrderFunctions.isEnglish(context)
+                        ? order.serviceCategoryLatin
+                        : order.serviceCategory;
+                    final serviceTitle = itemTitle.isNotEmpty
+                        ? itemTitle
+                        : categoryTitle?.trim().isNotEmpty == true
+                            ? categoryTitle!
+                            : order.isFuelOrder
+                                ? AppLocalizations.of(context)
+                                    .translate(AppLanguageKeys.petroleum)
+                                : '';
 
                     return ContainerOfSecondPartDataContainerInListDataFirstScreenInternalOrdersWidget(
                       imagePathPart1: service?.image,

@@ -20,22 +20,18 @@ class EmployeeServiceModel {
   });
 
   factory EmployeeServiceModel.fromJson(Map<String, dynamic> json) {
+    final fields = json.map((key, value) => MapEntry(key.toLowerCase(), value));
     return EmployeeServiceModel(
-      id: json['serviceId'] ?? 0,
-      name: json['serviceName']?.toString() ?? "",
-      latinName: json['serviceLatinName']?.toString() ?? "",
-      parentId: json['parentId'] ?? 0,
-      image: json['image'] != null
-          ? base64Decode(json['image'])
-          : null,
+      id: fields['serviceid'] ?? 0,
+      name: fields['servicename']?.toString() ?? "",
+      latinName: fields['servicelatinname']?.toString() ?? "",
+      parentId: fields['parentid'] ?? 0,
+      image: fields['image'] != null ? base64Decode(fields['image']) : null,
     );
   }
   String getName(BuildContext context) {
-    final isArabic =
-        (Localizations.localeOf(context).languageCode == 'ar');
+    final isArabic = (Localizations.localeOf(context).languageCode == 'ar');
 
-    return isArabic
-        ? (name ?? "")
-        : (latinName ?? "");
+    return isArabic ? (name ?? "") : (latinName ?? "");
   }
 }

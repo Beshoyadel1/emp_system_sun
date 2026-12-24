@@ -1,4 +1,5 @@
 import 'package:emp_system_sun/core/utilies/map_of_all_app.dart';
+import 'package:emp_system_sun/core/language/language.dart';
 import 'package:emp_system_sun/features/logout_dashboard/presentation/first_screen_logout_dashboard/logout_dashboard.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -49,7 +50,7 @@ class ColumnOfPagesWidget extends StatelessWidget {
             if (pageNode.number == PagesOfAllApp.logoutPageNumber) {
               // لو Mobile اقفل الـ Drawer الأول
               if (isMobile) {
-                Navigator.of(context).pop();
+                Scaffold.maybeOf(context)?.closeDrawer();
               }
 
               // استنى لحد ما الـ Drawer يقفل
@@ -105,12 +106,12 @@ class ColumnOfPagesWidget extends StatelessWidget {
             appCubit.data.clear();
 
             if (isMobile && context.mounted) {
-              Navigator.of(context).pop();
+              Scaffold.maybeOf(context)?.closeDrawer();
             }
           },
           child: Container(
             width: double.infinity,
-            height: 42,
+            constraints: const BoxConstraints(minHeight: 42),
             decoration: BoxDecoration(
               borderRadius: const BorderRadius.only(
                   topRight: Radius.circular(10),
@@ -127,7 +128,8 @@ class ColumnOfPagesWidget extends StatelessWidget {
               children: [
                 Center(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.center,
@@ -154,15 +156,22 @@ class ColumnOfPagesWidget extends StatelessWidget {
                             width: 18,
                           ),
                         Expanded(
-                          child: TextInAppWidget(
-                            text: pageNode.name,
-                            textSize: 14,
-                            textColor:
-                                pageNode.number == appCubit.selectedPageIndex
-                                    ? AppColors.orangeColor
-                                    : AppColors.whiteColor,
-                            fontWeightIndex:
-                                FontSelectionData.regularFontFamily,
+                          child: Tooltip(
+                            message: AppLocalizations.of(context)
+                                .translate(pageNode.name),
+                            excludeFromSemantics: true,
+                            child: TextInAppWidget(
+                              text: pageNode.name,
+                              textSize: 14,
+                              maxLines: 2,
+                              isEllipsisTextOverflow: true,
+                              textColor:
+                                  pageNode.number == appCubit.selectedPageIndex
+                                      ? AppColors.orangeColor
+                                      : AppColors.whiteColor,
+                              fontWeightIndex:
+                                  FontSelectionData.regularFontFamily,
+                            ),
                           ),
                         ),
                         if (pageNode.number ==

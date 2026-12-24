@@ -53,6 +53,9 @@ class UserWalletButton extends StatelessWidget {
         title: AppLanguageKeys.points,
         );
 
+      case PaymentMethodType.companyAccount:
+        return (image: null, title: AppLanguageKeys.companyAccount);
+
       default:
         return (
         image: null,

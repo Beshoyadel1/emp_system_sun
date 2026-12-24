@@ -1,9 +1,13 @@
 import 'package:emp_system_sun/core/language/language_constant.dart';
 import 'package:emp_system_sun/core/theming/text_styles.dart';
+import 'package:emp_system_sun/features/petrol/attendant_fill_cubit.dart';
+import 'package:emp_system_sun/features/petrol/attendant_fill_page.dart';
+import 'package:emp_system_sun/features/petrol/core/petrol_api.dart';
 import 'package:emp_system_sun/features/service_emp_view/presentation/cubit/employee_services_cubit/employee_services_cubit.dart';
 import 'package:emp_system_sun/features/service_emp_view/presentation/cubit/employee_services_cubit/employee_services_state.dart';
 import 'package:emp_system_sun/features/store_page/presentation/pages/store_widgets/app_bar_for_page.dart';
 import 'package:emp_system_sun/features/store_page/presentation/pages/store_widgets/dialog_for_back.dart';
+import 'package:emp_system_sun/features/store_page/presentation/pages/store_widgets/page_name_function.dart';
 import 'package:emp_system_sun/features/store_page/presentation/pages/store_widgets/pages_selection_bar.dart';
 import 'package:emp_system_sun/features/store_page/presentation/pages/store_widgets/selected_screen_widget.dart';
 
@@ -42,10 +46,44 @@ class _StorePageState extends State<StorePage> {
   bool _contentHandlesBack = false;
   int? _contentBackPageIndex;
   int? _contentBackOpenedPageIndex;
+  AttendantFillCubit? _fuelFill;
+  late final AppLifecycleListener _lifecycle;
+
+  Widget _fuelFillPage(int employeeId) {
+    if (_fuelFill?.employeeId != employeeId) {
+      _disposeFuelFill();
+      _fuelFill = AttendantFillCubit(api: PetrolApi(), employeeId: employeeId);
+    }
+    return AttendantFillPage(
+      key: ValueKey('fill-$employeeId'),
+      employeeId: employeeId,
+      sessionCubit: _fuelFill,
+    );
+  }
+
+  void _disposeFuelFill() {
+    final cubit = _fuelFill;
+    _fuelFill = null;
+    if (cubit != null) unawaited(cubit.close());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _disposeFuelFill();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: () {
+      if (!_isLoadingPages &&
+          _employeeServicesCubit.state is! EmployeeServicesLoading) {
+        unawaited(_employeeServicesCubit.getEmployeeServices(
+            refreshPermissions: true));
+      }
+    });
     unawaited(getIt<EmployeeChatCubit>().ensureLoaded());
     unawaited(context.read<NotificationCubit>().ensureLoaded());
 
@@ -63,7 +101,7 @@ class _StorePageState extends State<StorePage> {
   Future<void> _initializePages() async {
     if (!mounted) return;
 
-    await getPages(context);
+    await getPages(context, fuelFillPage: _fuelFillPage);
 
     if (!mounted) return;
 
@@ -92,9 +130,7 @@ class _StorePageState extends State<StorePage> {
     // SET SELECTED PAGE
     // ----------------------------------------------------------
 
-    _appCubit.selectedPageFromOpenedPagesIndex = selectedPage.number;
-
-    _appCubit.selectedPageIndex = selectedPage.number;
+    _appCubit.navigateToPage(selectedPage.number);
 
     if (!mounted) return;
 
@@ -109,10 +145,22 @@ class _StorePageState extends State<StorePage> {
   Future<void> _refreshPages() async {
     if (!mounted) return;
 
-    await getPages(context);
+    await getPages(context, fuelFillPage: _fuelFillPage);
 
     if (!mounted) return;
 
+    if (findPageByNumber(PagesOfAllApp.fuelFillPageNumber, appPages) == null) {
+      _disposeFuelFill();
+    }
+    _appCubit.openedPages.removeWhere(
+      (page) => findPageByNumber(page.number, appPages)?.page == null,
+    );
+    if (findPageByNumber(_appCubit.selectedPageIndex, appPages)?.page == null &&
+        appPages.isNotEmpty) {
+      _appCubit.navigateToPage(appPages.first.number);
+    } else {
+      _appCubit.changeSelectedPageIndex();
+    }
     setState(() {});
   }
 
@@ -141,7 +189,8 @@ class _StorePageState extends State<StorePage> {
     if (appPages.isEmpty) {
       return const Scaffold(
         body: Center(
-          child: TextInAppWidget(text: AppLanguageKeys.noPagesAvailable, textSize: 16),
+          child: TextInAppWidget(
+              text: AppLanguageKeys.noPagesAvailable, textSize: 16),
         ),
       );
     }
@@ -152,7 +201,8 @@ class _StorePageState extends State<StorePage> {
         context,
         state,
       ) {
-        if (state is EmployeeServicesSuccess) {
+        if (state is EmployeeServicesSuccess ||
+            state is EmployeeServicesError) {
           _refreshPages();
         }
       },
@@ -189,9 +239,9 @@ class _StorePageState extends State<StorePage> {
           // ====================================================
 
           drawer: isMobile
-              ? const Drawer(
-                  width: 256,
-                  child: PagesSelectionBar(),
+              ? Drawer(
+                  width: (width * 0.9).clamp(0.0, PagesSelectionBar.width),
+                  child: const PagesSelectionBar(),
                 )
               : null,
 

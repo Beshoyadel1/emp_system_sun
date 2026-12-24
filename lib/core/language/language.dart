@@ -579,6 +579,9 @@ class AppLocalizations {
       //End//
 
       //New Adds ///
+      AppLanguageKeys.fuelFill: 'تعبئة الوقود',
+      AppLanguageKeys.myFuelShift: 'ورديتي',
+      AppLanguageKeys.petrolHistory: 'سجل عملياتي',
       AppLanguageKeys.petroleum: 'البترول',
       AppLanguageKeys.languageKey: 'عربي',
       AppLanguageKeys.dashBoardPageKey: 'الرئيسية',
@@ -636,6 +639,14 @@ class AppLocalizations {
       AppLanguageKeys.addressDetailsKey: 'تفاصيل العنوان',
       AppLanguageKeys.confirmBranchLocationKey:
           'تأكيد موقع الجغرافي الخاص بالفرع',
+      AppLanguageKeys.branchMapSearch: 'ابحث عن موقع الفرع',
+      AppLanguageKeys.branchMapZoomIn: 'تكبير الخريطة',
+      AppLanguageKeys.branchMapZoomOut: 'تصغير الخريطة',
+      AppLanguageKeys.branchMapCurrentLocation: 'موقعي الحالي',
+      AppLanguageKeys.branchMapSearchError: 'تعذّر البحث عن المكان. حاول مرة أخرى.',
+      AppLanguageKeys.branchMapNoResults: 'لم يتم العثور على هذا المكان.',
+      AppLanguageKeys.branchMapDeviceError: 'تعذّر تحديد موقعك الحالي.',
+      AppLanguageKeys.branchMapSelectLocation: 'حدّد موقع الفرع على الخريطة.',
       AppLanguageKeys.saveKey: 'حفظ',
       AppLanguageKeys.selectCarModelKey: 'أختر موديل سيارتك',
       AppLanguageKeys.searchCarModelKey: 'يمكنك البحث لاختيار موديل السيارة',
@@ -1200,6 +1211,7 @@ class AppLocalizations {
 
       ////Wallet- Bonus - Send code to friend////
       AppLanguageKeys.wallet: 'المحفظة',
+      AppLanguageKeys.companyAccount: 'حساب المنشأة',
       AppLanguageKeys.currentBalance: 'رصيد الحالي',
       AppLanguageKeys.rechargeWallet: 'شحن المحفظة',
       AppLanguageKeys.walletTransactionDetails: 'تفاصيل عمليات المحفظة',
@@ -1456,6 +1468,7 @@ class AppLocalizations {
       AppLanguageKeys.myOrders: 'طلباتي',
       AppLanguageKeys.map: 'الخريطة',
       AppLanguageKeys.requestService: 'أطلب خدمة',
+      AppLanguageKeys.myServices: 'خدماتي',
       AppLanguageKeys.services: 'الخدمات',
       AppLanguageKeys.searchPlaceholder: 'إبحث عن اي خدمة او اسم مركز او أي شئ',
       AppLanguageKeys.tireSpareParts: "قطع غيار الاطارات",
@@ -2053,6 +2066,9 @@ class AppLocalizations {
 
       //End//
       //New Adds///
+      AppLanguageKeys.fuelFill: 'Fuel filling',
+      AppLanguageKeys.myFuelShift: 'My shift',
+      AppLanguageKeys.petrolHistory: 'My fuel history',
       AppLanguageKeys.petroleum: 'Petroleum',
       AppLanguageKeys.languageKey: 'English',
       AppLanguageKeys.dashBoardPageKey: 'Dashboard',
@@ -2109,6 +2125,14 @@ class AppLocalizations {
       AppLanguageKeys.addressDetailsKey: 'Address details',
       AppLanguageKeys.confirmBranchLocationKey:
           'Confirm branch geographic location',
+      AppLanguageKeys.branchMapSearch: 'Search for the branch location',
+      AppLanguageKeys.branchMapZoomIn: 'Zoom in',
+      AppLanguageKeys.branchMapZoomOut: 'Zoom out',
+      AppLanguageKeys.branchMapCurrentLocation: 'My current location',
+      AppLanguageKeys.branchMapSearchError: 'Place search failed. Try again.',
+      AppLanguageKeys.branchMapNoResults: 'No matching place found.',
+      AppLanguageKeys.branchMapDeviceError: 'Could not get your current location.',
+      AppLanguageKeys.branchMapSelectLocation: 'Select the branch location on the map.',
       AppLanguageKeys.saveKey: 'Save',
       AppLanguageKeys.selectCarModelKey: 'Select your car api_functions',
       AppLanguageKeys.searchCarModelKey:
@@ -2679,6 +2703,7 @@ Providers will be notified of any major changes via the platform or email.
 
       ////Wallet- Bonus - Send code to friend////
       AppLanguageKeys.wallet: 'Wallet',
+      AppLanguageKeys.companyAccount: 'Company account',
       AppLanguageKeys.currentBalance: 'Current Balance',
       AppLanguageKeys.rechargeWallet: 'Recharge Wallet',
       AppLanguageKeys.walletTransactionDetails: 'Wallet Transaction Details',
@@ -2942,6 +2967,7 @@ Providers will be notified of any major changes via the platform or email.
       AppLanguageKeys.myOrders: 'My orders',
       AppLanguageKeys.map: 'Map',
       AppLanguageKeys.requestService: 'Request a service',
+      AppLanguageKeys.myServices: 'My services',
       AppLanguageKeys.services: 'Services',
       AppLanguageKeys.searchPlaceholder:
           'Search for any service, center name, or anything',

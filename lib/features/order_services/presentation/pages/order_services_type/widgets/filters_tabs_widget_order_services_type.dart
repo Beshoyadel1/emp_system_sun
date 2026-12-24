@@ -63,8 +63,9 @@ class _FiltersTabsWidgetOrderServicesTypeState
                 final isSelected = selectedIndex == index;
 
                 return Tab(
+                  height: MediaQuery.textScalerOf(context).scale(16) * 1.5 + 16,
                   child: Container(
-                    width: 150,
+                    constraints: const BoxConstraints(minWidth: 120),
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
@@ -77,6 +78,7 @@ class _FiltersTabsWidgetOrderServicesTypeState
                       child: TextInAppWidget(
                         text: widget.filterOptions[index].text,
                         textSize: 16,
+                        maxLines: 1,
                         textColor: AppColors.whiteColor,
                       ),
                     ),
@@ -84,7 +86,7 @@ class _FiltersTabsWidgetOrderServicesTypeState
                 );
               }),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 8),
             Expanded(
               child: TabBarView(
                 controller: _tabController,
